@@ -869,17 +869,39 @@ class _DrivePainter extends CustomPainter {
       final p = sx(b);
       final w = 220.0;
       if (!visible(p, size, 300)) continue;
-      final stone = Paint()..color = const Color(0xFFB08968);
-      final dark = Paint()..color = const Color(0xFF8D6E63);
-      c.drawRect(Rect.fromLTRB(p - 40, underside - 60, p + w + 40, underside), stone);
+      final ink = Paint()
+        ..color = kInk
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeJoin = StrokeJoin.round;
+      final deck = RRect.fromRectAndRadius(
+          Rect.fromLTRB(p - 40, underside - 60, p + w + 40, underside), const Radius.circular(8));
+      c.drawRRect(
+          deck,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFE7B98A), Color(0xFFC98E5E)],
+            ).createShader(deck.outerRect));
+      final brick = Paint()..color = const Color(0xFFB57A4C);
       for (var i = 0; i < 9; i++) {
-        c.drawRect(Rect.fromLTWH(p - 36 + i * 34.0, underside - 56 + (i % 2) * 22.0, 26, 16), dark);
+        c.drawRRect(
+            RRect.fromRectAndRadius(
+                Rect.fromLTWH(p - 34 + i * 34.0, underside - 52 + (i % 2) * 22.0, 24, 14),
+                const Radius.circular(3)),
+            brick);
       }
-      c.drawRect(Rect.fromLTRB(p - 40, underside - 4, p + w + 40, underside),
-          Paint()..color = const Color(0xFF6B4F3A));
+      c.drawRect(Rect.fromLTRB(p - 40, underside - 10, p + w + 40, underside),
+          Paint()..color = const Color(0xFF9A6A43));
+      c.drawRRect(deck, ink);
       // Pillars on the far verge.
-      c.drawRect(Rect.fromLTRB(p - 40, underside, p - 10, roadTop), stone);
-      c.drawRect(Rect.fromLTRB(p + w + 10, underside, p + w + 40, roadTop), stone);
+      for (final px in [p - 40.0, p + w + 10]) {
+        final pillar = RRect.fromRectAndRadius(
+            Rect.fromLTRB(px, underside - 2, px + 30, roadTop), const Radius.circular(4));
+        c.drawRRect(pillar, Paint()..color = const Color(0xFFC98E5E));
+        c.drawRRect(pillar, ink);
+      }
       // Warning sign before the bridge.
       final signX = p - 300;
       if (visible(signX, size, 60)) {

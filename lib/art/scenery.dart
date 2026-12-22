@@ -298,7 +298,7 @@ class GaragePainter extends CustomPainter {
 
     // Pegboard of tools on the left.
     final board = RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.04, h * 0.12, h * 0.36, h * 0.3), const Radius.circular(12));
+        Rect.fromLTWH(w * 0.03, h * 0.26, h * 0.34, h * 0.28), const Radius.circular(12));
     _box(c, board, const Color(0xFFF2B66E), const Color(0xFFD98F45));
     final dot = Paint()..color = fade(const Color(0xFFB97534), 0.5);
     for (var y = board.top + 14; y < board.bottom - 8; y += 18) {
@@ -340,7 +340,7 @@ class GaragePainter extends CustomPainter {
     _box(c, toolbox, const Color(0xFFFFD84A), const Color(0xFFFFB300));
 
     // Shelf with oil cans and spare tyres on the right.
-    final shelfY = h * 0.22;
+    final shelfY = h * 0.34;
     final shelfL = w * 0.78, shelfW = w * 0.19;
     final cans = [
       (const Color(0xFFFF6B57), const Color(0xFFE8392B)),
@@ -361,13 +361,16 @@ class GaragePainter extends CustomPainter {
     }
     _box(c, RRect.fromRectAndRadius(Rect.fromLTWH(shelfL, shelfY, shelfW, 12), const Radius.circular(5)),
         const Color(0xFFF2B66E), const Color(0xFFD98F45));
-    final shelf2 = h * 0.4;
+    final shelf2 = h * 0.5;
     for (var i = 0; i < 3; i++) {
       paintWheel(c, Offset(shelfL + shelfW * (0.18 + i * 0.32), shelf2 - h * 0.05), h * 0.05,
           WheelStyle.values[i], 0);
     }
     _box(c, RRect.fromRectAndRadius(Rect.fromLTWH(shelfL, shelf2, shelfW, 12), const Radius.circular(5)),
         const Color(0xFFF2B66E), const Color(0xFFD98F45));
+
+    // Soften the wall decor so the game in front always reads first.
+    c.drawRect(Rect.fromLTWH(0, 0, w, floorY), Paint()..color = const Color(0x4D6B76E6));
 
     // Hanging lamps with soft light cones.
     for (final x in [w * 0.26, w * 0.7]) {
