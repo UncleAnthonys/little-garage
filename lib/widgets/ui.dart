@@ -96,35 +96,44 @@ class _BubbleButtonState extends State<BubbleButton>
         animation: _pulse,
         builder: (context, child) {
           final g = widget.glow ? _pulse.value : 0.0;
+          // Pressed: sinks onto its shadow. Released: springs back with a
+          // little overshoot, like a real rubber button.
+          final drop = widget.size * 0.065;
+          final ring = math.max(2.5, widget.size * 0.045);
           return AnimatedScale(
-            scale: _down ? 0.88 : 1.0 + g * 0.06,
-            duration: const Duration(milliseconds: 120),
-            child: Opacity(
-              opacity: widget.dimmed ? 0.4 : 1,
-              child: Container(
-                width: widget.size,
-                height: widget.size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: widget.size * 0.06),
-                  gradient: RadialGradient(
-                    center: const Alignment(-0.35, -0.45),
-                    colors: [shade(c, 0.18), c, shade(c, -0.12)],
-                    stops: const [0, 0.6, 1],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                        color: fade(Colors.black, 0.25),
-                        blurRadius: 6,
-                        offset: const Offset(0, 4)),
-                    if (widget.glow)
+            scale: _down ? 0.92 : 1.0 + g * 0.06,
+            duration: Duration(milliseconds: _down ? 80 : 420),
+            curve: _down ? Curves.easeOut : Curves.elasticOut,
+            child: AnimatedSlide(
+              offset: Offset(0, _down ? drop * 0.7 / widget.size : 0),
+              duration: Duration(milliseconds: _down ? 60 : 200),
+              child: Opacity(
+                opacity: widget.dimmed ? 0.4 : 1,
+                child: Container(
+                  width: widget.size,
+                  height: widget.size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: widget.size * 0.06),
+                    gradient: RadialGradient(
+                      center: const Alignment(-0.35, -0.45),
+                      colors: [shade(c, 0.2), c, shade(c, -0.1)],
+                      stops: const [0, 0.62, 1],
+                    ),
+                    boxShadow: [
+                      if (widget.glow)
+                        BoxShadow(
+                            color: fade(const Color(0xFFFFE14A), 0.75 + 0.25 * g),
+                            spreadRadius: ring + 4 + 4 * g),
                       BoxShadow(
-                          color: fade(const Color(0xFFFFE066), 0.5 + 0.4 * g),
-                          blurRadius: 18 + 10 * g,
-                          spreadRadius: 2),
-                  ],
+                          color: kInk,
+                          offset: Offset(0, _down ? drop * 0.3 : drop),
+                          spreadRadius: ring),
+                      BoxShadow(color: kInk, spreadRadius: ring),
+                    ],
+                  ),
+                  child: Center(child: child),
                 ),
-                child: Center(child: child),
               ),
             ),
           );
@@ -174,44 +183,74 @@ class BackBubble extends StatelessWidget {
       );
 }
 
-class StarCounter extends StatelessWidget {
+/// Star total in a navy pill. Pops with a bounce whenever it goes up.
+class StarCounter extends StatefulWidget {
   const StarCounter({super.key});
+
+  @override
+  State<StarCounter> createState() => _StarCounterState();
+}
+
+class _StarCounterState extends State<StarCounter>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pop = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 520));
+  int? _last;
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = GameScope.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
-      decoration: BoxDecoration(
-        color: fade(Colors.white, 0.85),
-        borderRadius: BorderRadius.circular(40),
-        border: Border.all(color: const Color(0xFFFFD23F), width: 3),
+    final last = _last;
+    if (last != null && s.stars > last) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pop.forward(from: 0);
+      });
+    }
+    _last = s.stars;
+    return AnimatedBuilder(
+      animation: _pop,
+      builder: (context, child) {
+        final t = _pop.value;
+        final k = _pop.isAnimating ? 1 + 0.35 * math.sin(t * math.pi) * (1 - t * 0.5) : 1.0;
+        return Transform.scale(scale: k, child: child);
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 5, 18, 5),
+        decoration: BoxDecoration(
+          color: kInk,
+          borderRadius: BorderRadius.circular(40),
+          border: Border.all(color: Colors.white, width: 3.5),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(
+              width: 36,
+              height: 36,
+              child: CustomPaint(painter: _StarIcon())),
+          const SizedBox(width: 8),
+          Text('${s.stars}',
+              style: const TextStyle(
+                  fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white)),
+        ]),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
-            width: 34,
-            height: 34,
-            child: CustomPaint(painter: _StarIcon())),
-        const SizedBox(width: 6),
-        Text('${s.stars}',
-            style: const TextStyle(
-                fontSize: 26, fontWeight: FontWeight.w900, color: kInk)),
-      ]),
     );
   }
 }
 
+/// A gold coin with a star on it.
 class _StarIcon extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
-    final p = starPath(s.center(Offset.zero), s.shortestSide / 2);
-    c.drawPath(p, Paint()..color = const Color(0xFFFFD23F));
-    c.drawPath(
-        p,
-        Paint()
-          ..color = const Color(0xFFE09F00)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
+    final ctr = s.center(Offset.zero);
+    final r = s.shortestSide / 2;
+    c.drawCircle(ctr, r, Paint()..color = const Color(0xFFFFB300));
+    c.drawCircle(ctr, r * 0.86, Paint()..color = const Color(0xFFFFC933));
+    c.drawPath(starPath(ctr, r * 0.62), Paint()..color = const Color(0xFFFFF3A0));
   }
 
   @override
@@ -239,21 +278,19 @@ class PartBanner extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFF4C6EF5), width: 4),
-            boxShadow: [
-              BoxShadow(color: fade(Colors.black, 0.2), blurRadius: 8, offset: const Offset(0, 4))
-            ],
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: kInk, width: 4),
+            boxShadow: const [BoxShadow(color: kInk, offset: Offset(0, 5))],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(title ?? '',
                 style: const TextStyle(
-                    fontSize: 30, fontWeight: FontWeight.w900, color: kInk)),
+                    fontSize: 30, fontWeight: FontWeight.w700, color: Color(0xFFE8392B))),
             if (line != null)
               Text(line!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF4A4E69))),
+                      fontSize: 19, fontWeight: FontWeight.w600, color: kInk)),
           ]),
         ),
       ),

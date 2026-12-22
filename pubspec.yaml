@@ -19,3 +19,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Fredoka
+      fonts:
+        - asset: assets/fonts/Fredoka_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Fredoka_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Fredoka_700Bold.ttf
+          weight: 700

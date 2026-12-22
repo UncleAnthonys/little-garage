@@ -8,6 +8,7 @@ import '../art/town_art.dart';
 import '../art/truck_art.dart';
 import '../data/missions.dart';
 import '../data/models.dart';
+import '../motion/motion.dart';
 import '../services/voice.dart';
 import '../state/game_state.dart';
 import '../widgets/ui.dart';
@@ -85,6 +86,21 @@ class _DriveScreenState extends State<DriveScreen>
 
   static const double _walkSeconds = 4.0;
 
+  // --- Motion: the picture only; game logic never reads these. -----------
+  final Spring _lift = Spring(0);
+  final Spring _tilt = Spring(0, stiffness: 150, damping: 12);
+  final Spring _head = Spring(0, stiffness: 320, damping: 10);
+  final Pendulum _hook = Pendulum(length: 50);
+  final Particles _fx = Particles();
+  final Shake _shake = Shake();
+  final math.Random _rnd = math.Random();
+  double _prevSpeed = 0;
+  double _accel = 0;
+  double _lead = 0;
+  double _puffIn = 0;
+  double _blinkIn = 2;
+  double _rearLift = 0, _frontLift = 0, _targetLift = 0;
+
   @override
   void initState() {
     super.initState();
@@ -104,7 +120,22 @@ class _DriveScreenState extends State<DriveScreen>
 
   double get _scale => _size.height * 0.34 / kVehicleH;
   double get _truckW => kVehicleW * _scale;
-  double get _truckLeft => _size.width * 0.16;
+
+  /// Where the truck sits on screen. The camera leads ahead as it speeds up.
+  double get _truckLeft => _size.width * 0.16 + _lead;
+
+  /// Road height above level at a world x, in screen pixels.
+  double _rise(double worldX) => _course.hillAt(worldX) * _size.height * 0.05;
+
+  /// Speed-bump height at a world x, in screen pixels.
+  double _bumpAt(double worldX) {
+    var b = 0.0;
+    for (final bx in _course.bumps) {
+      final d = (worldX - bx).abs();
+      if (d < 90) b = math.max(b, 20 * math.cos(d / 90 * math.pi / 2));
+    }
+    return b;
+  }
   double get _truckCentre => _x + _truckW * 0.55;
   double get _front => _x + 376 * _scale;
   double get _craneTipX => _x + TruckGeo.craneTip(0).dx * _scale;
@@ -261,6 +292,8 @@ class _DriveScreenState extends State<DriveScreen>
       s.addStars(1);
       Sfx.tap();
       _pops.add((Offset(_truckLeft + (sx - _x), _laneY - _truckW * 0.5), _time));
+      final hFrac = _course.stars[i].$2;
+      _fx.sparkle(Offset(sx, _laneY - _truckW * (0.25 + 0.25 * hFrac) - _rise(sx)));
     }
     _pops.removeWhere((p) => _time - p.$2 > 0.8);
 
@@ -298,7 +331,90 @@ class _DriveScreenState extends State<DriveScreen>
     }
 
     if (_message != null && _time > _messageUntil) _message = null;
+    _animate(dt, s);
     setState(() {});
+  }
+
+  /// Suspension, lean, hook swing, camera and particles. Visual only.
+  void _animate(double dt, GameState s) {
+    final calm = calmMotion(context);
+    _accel = follow(_accel, dt > 0 ? (_speed - _prevSpeed) / dt : 0, 8, dt);
+    _prevSpeed = _speed;
+
+    // Each wheel rides the road; the body follows on springs.
+    final rearX = _x + TruckGeo.rearWheel.dx * _scale;
+    final frontX = _x + TruckGeo.frontWheel.dx * _scale;
+    _rearLift = (_rise(rearX) + _bumpAt(rearX)) / _scale;
+    _frontLift = (_rise(frontX) + _bumpAt(frontX)) / _scale;
+    _targetLift = (_rearLift + _frontLift) / 2;
+    final slope = math.atan2(_rearLift - _frontLift,
+        TruckGeo.frontWheel.dx - TruckGeo.rearWheel.dx);
+    final prevVel = _lift.velocity;
+    if (_speed > 30) _lift.kick((_rnd.nextDouble() - 0.5) * _speed * 0.06);
+    _lift.step(_targetLift, dt);
+    _tilt.step(slope - _accel * 0.00012, dt);
+    if (!calm && _lift.velocity.abs() > 260) _shake.hit(6);
+    _shake.step(dt);
+
+    // The driver's head lags behind the bumps.
+    final bodyAccel = dt > 0 ? (_lift.velocity - prevVel) / dt : 0.0;
+    _head.kick(bodyAccel * 0.05 * dt);
+    _head.step(0, dt);
+    _head.value = _head.value.clamp(-5.0, 5.0);
+
+    // The hook swings back as we pull away and forward as we stop.
+    _hook.step(_accel, dt);
+
+    // Camera looks ahead at speed.
+    _lead = follow(_lead, -_speed / 440 * _size.width * 0.06, 3, dt);
+
+    _blinkIn -= dt;
+    if (_blinkIn < -0.12) _blinkIn = 2 + _rnd.nextDouble() * 2.5;
+
+    // Dust from the back wheel, mud from the tyres, puffs from the exhaust.
+    final r = TruckGeo.wheelRadius(s.wheels) * _scale;
+    final groundY = _laneY - _rise(rearX);
+    final mud = _course.inMud(_truckCentre);
+    if (_holding && _broken == null && _speed > 40 && !mud &&
+        _rnd.nextDouble() < _speed / 300) {
+      _fx.add(Particle(
+        pos: Offset(rearX - r * 0.6, groundY - 3),
+        vel: Offset(-60 - _rnd.nextDouble() * 80, -30 - _rnd.nextDouble() * 50),
+        radius: 5 + _rnd.nextDouble() * 4,
+        grow: 26,
+        life: 0.7,
+        color: _darkAt(rearX) ? const Color(0xFF8A86A8) : const Color(0xFFEADFC9),
+      ));
+    }
+    if (mud && (_speed > 50 || (_holding && _stuck))) {
+      for (var i = 0; i < 2; i++) {
+        _fx.add(Particle(
+          pos: Offset((i.isEven ? rearX : frontX) - r * 0.4, _laneY - r * 0.3),
+          vel: Offset(-80 - _rnd.nextDouble() * 160, -120 - _rnd.nextDouble() * 160),
+          radius: 3 + _rnd.nextDouble() * 4,
+          gravity: 700,
+          life: 0.6,
+          color: const Color(0xFF7A5230),
+          shape: ParticleShape.drop,
+        ));
+      }
+    }
+    _puffIn -= dt;
+    if (_puffIn <= 0 && (_speed > 0 || _holding || _broken != null)) {
+      _puffIn = _broken != null ? 0.5 : (_holding ? 0.09 : 0.35);
+      const tip = TruckGeo.exhaustTop;
+      _fx.add(Particle(
+        pos: Offset(_x + tip.dx * _scale,
+            _laneY - (TruckGeo.rearWheel.dy + TruckGeo.wheelRadius(s.wheels) - tip.dy) * _scale -
+                _lift.value * _scale),
+        vel: Offset(-20 - _speed * 0.15, -55),
+        radius: 4,
+        grow: 18,
+        life: 1,
+        color: _broken != null ? const Color(0xFF8D8AA3) : const Color(0xFFD9DDF0),
+      ));
+    }
+    _fx.step(dt);
   }
 
   double get _laneY => RoadLayout.lane(_size);
@@ -380,10 +496,20 @@ class _DriveScreenState extends State<DriveScreen>
       body: LayoutBuilder(builder: (context, c) {
         _size = Size(c.maxWidth, c.maxHeight);
         final look = lookFrom(s,
-            built: allParts,
-            wheelTurn: _wheelTurn,
-            lightsOn: _lights,
-            breakdown: _broken);
+                built: allParts,
+                wheelTurn: _wheelTurn,
+                lightsOn: _lights,
+                breakdown: _broken)
+            .withMotion(
+          bodyLift: _lift.value,
+          bodyTilt: _tilt.value,
+          squash: 1 - ((_targetLift - _lift.value) * 0.01).clamp(-0.06, 0.06),
+          rearLift: _rearLift,
+          frontLift: _frontLift,
+          hookSwing: _hook.angle,
+          headBob: _head.value,
+          blink: _blinkIn < 0,
+        );
         return Stack(children: [
           Positioned.fill(
             child: Listener(
@@ -412,6 +538,9 @@ class _DriveScreenState extends State<DriveScreen>
                           ? -1.0
                           : ((_time - cr.started!) / _walkSeconds).clamp(0.0, 1.0),
                   ],
+                  rise: _rise,
+                  particles: _fx,
+                  shake: _shake.offset,
                 ),
               ),
             ),
@@ -523,6 +652,9 @@ class _DrivePainter extends CustomPainter {
   final List<(Offset, double)> pops;
   final List<bool> lightsGreen;
   final List<double> walkers;
+  final double Function(double worldX) rise;
+  final Particles particles;
+  final Offset shake;
 
   _DrivePainter({
     required this.course,
@@ -540,6 +672,9 @@ class _DrivePainter extends CustomPainter {
     required this.broken,
     required this.lightsGreen,
     required this.walkers,
+    required this.rise,
+    required this.particles,
+    required this.shake,
   });
 
   double sx(double worldX) => truckLeft + (worldX - x);
@@ -548,12 +683,14 @@ class _DrivePainter extends CustomPainter {
 
   @override
   void paint(Canvas c, Size size) {
-    SceneryPainter(scroll: x, night: night).paint(c, size);
+    c.save();
+    c.translate(shake.dx, shake.dy);
+    SceneryPainter(scroll: x, night: night, rise: (screenX) => rise(x + screenX - truckLeft))
+        .paint(c, size);
     final roadTop = RoadLayout.top(size);
     final roadH = RoadLayout.height(size);
     final lane = RoadLayout.lane(size);
     final truckW = kVehicleW * scale;
-    final truckCentre = x + truckW * 0.55;
 
     // Mud patches.
     for (final m in course.mud) {
@@ -573,8 +710,24 @@ class _DrivePainter extends CustomPainter {
     for (final bx in course.bumps) {
       final p = sx(bx);
       if (!visible(p, size)) continue;
-      c.drawArc(Rect.fromCenter(center: Offset(p, lane + 20), width: 180, height: 46),
-          math.pi, math.pi, true, Paint()..color = const Color(0xFF6B6880));
+      final hump = Rect.fromCenter(center: Offset(p, lane), width: 180, height: 40);
+      c.drawArc(hump, math.pi, math.pi, true, Paint()..color = const Color(0xFFFFB300));
+      c.drawArc(
+          hump,
+          math.pi,
+          math.pi,
+          false,
+          Paint()
+            ..color = kInk
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3);
+      for (var k = -1; k <= 1; k++) {
+        c.drawLine(Offset(p + k * 40 - 8, lane - 4), Offset(p + k * 40 + 8, lane - 14),
+            Paint()
+              ..color = kInk
+              ..strokeWidth = 5
+              ..strokeCap = StrokeCap.round);
+      }
     }
 
     // Zebra crossings and walkers (walkers are drawn after the truck).
@@ -670,7 +823,7 @@ class _DrivePainter extends CustomPainter {
       if (!visible(p, size, 40)) continue;
       final dark = night || course.inTunnel(wx);
       if (dark && !lights) continue;
-      final y = lane - truckW * (0.25 + 0.25 * hFrac) + math.sin(time * 3 + i) * 6;
+      final y = lane - truckW * (0.25 + 0.25 * hFrac) - rise(wx) + math.sin(time * 3 + i) * 6;
       final star = starPath(Offset(p, y), 22);
       c.drawPath(
           star,
@@ -686,21 +839,18 @@ class _DrivePainter extends CustomPainter {
             ..strokeWidth = 2);
     }
 
-    // Truck.
-    var bump = 0.0;
-    for (final bx in course.bumps) {
-      final d = (truckCentre - bx).abs();
-      if (d < 120) bump = math.max(bump, 20 * math.cos(d / 120 * math.pi / 2));
-    }
-    final bob = speed > 0 ? math.sin(time * 18) * 1.5 : 0.0;
+    // Dust, mud and exhaust behind the truck (world x, screen y).
+    c.save();
+    c.translate(truckLeft - x, 0);
+    particles.paint(c);
+    c.restore();
+
+    // Truck: wheels ride the road, the body rides the springs.
     final r = TruckGeo.wheelRadius(look.wheels);
-    final top = lane - (TruckGeo.rearWheel.dy + r) * scale - bump + bob;
+    final top = lane - (TruckGeo.rearWheel.dy + r) * scale;
     c.save();
     c.translate(truckLeft, top);
     c.scale(scale);
-    if (speed > 0 || broken) {
-      paintPuffs(c, TruckGeo.exhaustTop, time * (broken ? 1.0 : 2.5));
-    }
     paintVehicle(c, look);
     if (hornOn) {
       final tp = TextPainter(
@@ -774,7 +924,7 @@ class _DrivePainter extends CustomPainter {
 
     // Headlight beam.
     if (lights && look.breakdown != Breakdown.brokenLight) {
-      final h = Offset(truckLeft, top) + TruckGeo.headlight * scale;
+      final h = Offset(truckLeft, top - look.bodyLift * scale) + TruckGeo.headlight * scale;
       final beam = Path()
         ..moveTo(h.dx, h.dy - 6)
         ..lineTo(h.dx + size.width * 0.45, h.dy - size.height * 0.16)
@@ -790,23 +940,13 @@ class _DrivePainter extends CustomPainter {
             ]).createShader(Rect.fromLTWH(h.dx, h.dy - 100, size.width * 0.45, 200)));
     }
 
-    // Mud splash for monster tyres.
-    if (course.inMud(truckCentre) && speed > 50 && look.wheels == WheelStyle.monster) {
-      final rnd = math.Random((time * 20).floor());
-      for (var i = 0; i < 10; i++) {
-        final wheel = Offset(truckLeft, top) +
-            (i.isEven ? TruckGeo.rearWheel : TruckGeo.frontWheel) * scale;
-        c.drawCircle(wheel + Offset(-rnd.nextDouble() * 60, -rnd.nextDouble() * 50),
-            3 + rnd.nextDouble() * 5, Paint()..color = const Color(0xFF7A5230));
-      }
-    }
-
     // Collected star pops.
     for (final (pos, t0) in pops) {
       final p = ((time - t0) / 0.8).clamp(0.0, 1.0);
       c.drawPath(starPath(pos + Offset(0, -p * 80), 22 + p * 14),
           Paint()..color = fade(const Color(0xFFFFD23F), 1 - p));
     }
+    c.restore();
   }
 
   @override

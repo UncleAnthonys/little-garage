@@ -36,6 +36,15 @@ Future<void> loadFonts() async {
   }
   await roboto.load();
   await icons.load();
+  final fredoka = FontLoader('Fredoka');
+  final fonts = Directory('assets/fonts');
+  if (fonts.existsSync()) {
+    for (final f in fonts.listSync().whereType<File>()) {
+      if (!f.path.endsWith('.ttf')) continue;
+      fredoka.addFont(f.readAsBytes().then((b) => ByteData.view(b.buffer)));
+    }
+    await fredoka.load();
+  }
 }
 
 Future<GameState> freshState({bool built = true, Set<String> completed = const {}}) async {

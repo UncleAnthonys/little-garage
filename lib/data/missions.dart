@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 // ---------------------------------------------------------------------------
@@ -238,6 +240,34 @@ class DriveCourse {
   bool inTunnel(double x) {
     final t = tunnel;
     return t != null && x > t.$1 && x < t.$2;
+  }
+
+  /// Gentle rolling hills: 0 is level road, 1 is the top of a hill. The road
+  /// flattens out around every hazard, so stop lines, crossings, bridges,
+  /// mud and the finish all sit on level ground.
+  double hillAt(double x) {
+    double near(double d) => ((d - 260) / 480).clamp(0.0, 1.0);
+    var e = near(x - 200);
+    final points = [
+      ...bumps,
+      ...trafficLights,
+      ...zebras,
+      ...lowBridges,
+      if (breakdownAt != null) breakdownAt!,
+      length,
+    ];
+    for (final p in points) {
+      final d = near((x - p).abs());
+      if (d < e) e = d;
+    }
+    final t = tunnel;
+    for (final r in [...mud, if (t != null) t]) {
+      final d = near(x < r.$1 ? r.$1 - x : (x > r.$2 ? x - r.$2 : 0.0));
+      if (d < e) e = d;
+    }
+    e = e * e * (3 - 2 * e);
+    final wave = 0.5 - 0.5 * math.cos(x / 1300 * 2 * math.pi);
+    return wave * e;
   }
 
   /// Stars spaced along the course, skipping hazards' stopping zones.

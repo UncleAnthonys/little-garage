@@ -29,6 +29,7 @@ class LittleGarageApp extends StatelessWidget {
         theme: ThemeData(
           useMaterial3: true,
           colorSchemeSeed: const Color(0xFF4C6EF5),
+          fontFamily: 'Fredoka',
         ),
         builder: (context, child) =>
             RotateHint(child: WindDownGuard(child: child ?? const SizedBox())),

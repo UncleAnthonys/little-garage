@@ -20,7 +20,7 @@ const double kCraneDown = -0.6;
 /// underside a low bridge must clear, in vehicle units.
 const double kTruckRoofY = 60;
 const double kLowBridgeY = 48;
-const Color kInk = Color(0xFF2B2D42);
+const Color kInk = Color(0xFF24264F);
 
 Color fade(Color c, double opacity) =>
     c.withAlpha((opacity.clamp(0.0, 1.0) * 255).round());
@@ -230,6 +230,30 @@ class VehicleLook {
   /// Crane angle offset in radians. Negative lowers the boom flat.
   final double craneLift;
 
+  // --- Motion (all zero = standing still, as drawn) -----------------------
+
+  /// Body height above its resting place on the springs, vehicle units.
+  final double bodyLift;
+
+  /// Body lean in radians around the axles. Positive tips the nose down.
+  final double bodyTilt;
+
+  /// Vertical squash of the body: below 1 squashes, above 1 stretches.
+  final double squash;
+
+  /// How far each wheel is pushed up by the road, vehicle units.
+  final double rearLift;
+  final double frontLift;
+
+  /// Hook swing from straight down, radians. Positive swings forward.
+  final double hookSwing;
+
+  /// Driver's head lag behind the bumps, vehicle units (down is positive).
+  final double headBob;
+
+  /// Driver's eyes closed for a blink.
+  final bool blink;
+
   const VehicleLook({
     required this.built,
     required this.body,
@@ -246,18 +270,98 @@ class VehicleLook {
     this.breakdown,
     this.sleeping = false,
     this.craneLift = 0,
+    this.bodyLift = 0,
+    this.bodyTilt = 0,
+    this.squash = 1,
+    this.rearLift = 0,
+    this.frontLift = 0,
+    this.hookSwing = 0,
+    this.headBob = 0,
+    this.blink = false,
   });
+
+  /// The same look with motion applied.
+  VehicleLook withMotion({
+    double bodyLift = 0,
+    double bodyTilt = 0,
+    double squash = 1,
+    double rearLift = 0,
+    double frontLift = 0,
+    double hookSwing = 0,
+    double headBob = 0,
+    bool blink = false,
+  }) =>
+      VehicleLook(
+        built: built,
+        body: body,
+        wheels: wheels,
+        driver: driver,
+        name: name,
+        stickers: stickers,
+        target: target,
+        pulse: pulse,
+        highlight: highlight,
+        t: t,
+        wheelTurn: wheelTurn,
+        lightsOn: lightsOn,
+        breakdown: breakdown,
+        sleeping: sleeping,
+        craneLift: craneLift,
+        bodyLift: bodyLift,
+        bodyTilt: bodyTilt,
+        squash: squash,
+        rearLift: rearLift,
+        frontLift: frontLift,
+        hookSwing: hookSwing,
+        headBob: headBob,
+        blink: blink,
+      );
 }
 
 final Paint _stroke = Paint()
   ..color = kInk
   ..style = PaintingStyle.stroke
-  ..strokeWidth = 2.5
-  ..strokeJoin = StrokeJoin.round;
+  ..strokeWidth = 3.5
+  ..strokeJoin = StrokeJoin.round
+  ..strokeCap = StrokeCap.round;
 
-void _fillStroke(Canvas c, Path p, Color fill, bool silhouette) {
-  c.drawPath(p, Paint()..color = silhouette ? Colors.white : fill);
+/// House style: light-to-base gradient, a darker band on the lower part,
+/// and an ink outline. Silhouettes stay plain white.
+void _fillStroke(Canvas c, Path p, Color fill, bool silhouette,
+    {bool band = true}) {
+  if (silhouette) {
+    c.drawPath(p, Paint()..color = Colors.white);
+    c.drawPath(p, _stroke);
+    return;
+  }
+  final b = p.getBounds();
+  c.drawPath(
+      p,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [shade(fill, 0.09), fill],
+        ).createShader(b));
+  if (band && b.height > 16) {
+    c.save();
+    c.clipPath(p);
+    c.drawRect(Rect.fromLTRB(b.left - 2, b.bottom - b.height * 0.26, b.right + 2, b.bottom + 2),
+        Paint()..color = shade(fill, -0.1));
+    c.restore();
+  }
   c.drawPath(p, _stroke);
+}
+
+/// Moves the body (everything but the wheels) on its springs.
+void _bodyTransform(Canvas c, VehicleLook look) {
+  if (look.bodyLift == 0 && look.bodyTilt == 0 && look.squash == 1) return;
+  final axle = Offset((TruckGeo.rearWheel.dx + TruckGeo.frontWheel.dx) / 2,
+      TruckGeo.rearWheel.dy);
+  c.translate(axle.dx, axle.dy - look.bodyLift);
+  c.rotate(look.bodyTilt);
+  c.scale(1, look.squash);
+  c.translate(-axle.dx, -axle.dy);
 }
 
 /// Draws the whole vehicle in vehicle units.
@@ -265,6 +369,11 @@ void paintVehicle(Canvas c, VehicleLook look) {
   for (final k in TruckGeo.paintOrder) {
     final isBuilt = look.built.contains(k);
     if (!isBuilt && look.target != k) continue;
+    final onBody = k != PartKind.wheels;
+    if (onBody) {
+      c.save();
+      _bodyTransform(c, look);
+    }
 
     if (!isBuilt) {
       // Glowing target outline behind the white silhouette.
@@ -289,19 +398,24 @@ void paintVehicle(Canvas c, VehicleLook look) {
         paintSticker(c, s.kind, Offset(s.x, s.y), 34);
       }
     }
+    if (onBody) c.restore();
   }
   // Stickers still show if headlights are not yet built.
   if (!look.built.contains(PartKind.headlights)) {
+    c.save();
+    _bodyTransform(c, look);
     for (final s in look.stickers) {
       paintSticker(c, s.kind, Offset(s.x, s.y), 34);
     }
+    c.restore();
   }
 }
 
 void _paintDriverInCab(Canvas c, VehicleLook look) {
   c.save();
   c.clipPath(TruckGeo.cabWindow());
-  paintDriver(c, look.driver, TruckGeo.driverHead, 15, sleeping: look.sleeping);
+  paintDriver(c, look.driver, TruckGeo.driverHead + Offset(0, look.headBob), 15,
+      sleeping: look.sleeping || look.blink);
   c.restore();
 }
 
@@ -399,7 +513,7 @@ void paintPart(Canvas c, PartKind k, VehicleLook look,
       final lift = look.craneLift + (active ? math.sin(t * math.pi) * 0.38 : 0.0);
       _fillStroke(c, TruckGeo.craneBase(), const Color(0xFF7B4FD6), silhouette);
       final boom = TruckGeo.craneBoom(lift);
-      _fillStroke(c, boom, const Color(0xFFFFD60A), silhouette);
+      _fillStroke(c, boom, const Color(0xFFFFD60A), silhouette, band: false);
       if (!silhouette) {
         c.save();
         c.clipPath(boom);
@@ -417,20 +531,36 @@ void paintPart(Canvas c, PartKind k, VehicleLook look,
         c.drawPath(boom, _stroke);
       }
       final tip = TruckGeo.craneTip(lift);
+      c.save();
+      if (look.hookSwing != 0) {
+        c.translate(tip.dx, tip.dy);
+        c.rotate(-look.hookSwing);
+        c.translate(-tip.dx, -tip.dy);
+      }
       c.drawLine(tip, tip + const Offset(0, 46),
           Paint()
             ..color = kInk
-            ..strokeWidth = 2.5);
-      _fillStroke(c, TruckGeo.hookBlock(lift), const Color(0xFFFFD60A), silhouette);
+            ..strokeWidth = 3);
+      _fillStroke(c, TruckGeo.hookBlock(lift), const Color(0xFFFFD60A), silhouette,
+          band: false);
       final hookC = tip + const Offset(0, 76);
       c.drawArc(Rect.fromCircle(center: hookC, radius: 8), -0.3, math.pi + 1.2,
           false,
           Paint()
-            ..color = silhouette ? kInk : const Color(0xFF3A86FF)
+            ..color = kInk
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
+            ..strokeWidth = 7
             ..strokeCap = StrokeCap.round);
-      c.drawCircle(tip, 4, Paint()..color = const Color(0xFF7B4FD6));
+      c.drawArc(Rect.fromCircle(center: hookC, radius: 8), -0.3, math.pi + 1.2,
+          false,
+          Paint()
+            ..color = silhouette ? Colors.white : const Color(0xFFC9CEE8)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.5
+            ..strokeCap = StrokeCap.round);
+      c.restore();
+      c.drawCircle(tip, 4.5, Paint()..color = Colors.white);
+      c.drawCircle(tip, 4.5, _stroke);
       break;
 
     case PartKind.headlights:
@@ -490,9 +620,9 @@ void paintPart(Canvas c, PartKind k, VehicleLook look,
     case PartKind.wheels:
       final r = TruckGeo.wheelRadius(look.wheels);
       final turn = look.wheelTurn + (active ? t * math.pi * 4 : 0);
-      paintWheel(c, TruckGeo.rearWheel, r, look.wheels, turn,
+      paintWheel(c, TruckGeo.rearWheel - Offset(0, look.rearLift), r, look.wheels, turn,
           silhouette: silhouette);
-      paintWheel(c, TruckGeo.frontWheel, r, look.wheels, turn,
+      paintWheel(c, TruckGeo.frontWheel - Offset(0, look.frontLift), r, look.wheels, turn,
           silhouette: silhouette,
           flat: look.breakdown == Breakdown.flatTyre && !silhouette);
       break;
@@ -518,7 +648,7 @@ void paintWheel(Canvas c, Offset ctr, double r, WheelStyle w, double turn,
     c.scale(1.14, 0.76);
   }
   final tyreColor =
-      w == WheelStyle.flower ? const Color(0xFF6A4C93) : const Color(0xFF353A4D);
+      w == WheelStyle.flower ? const Color(0xFF6A4C93) : const Color(0xFF2E3050);
   final tyre = Paint()..color = silhouette ? Colors.white : tyreColor;
 
   if (w == WheelStyle.monster && !silhouette) {
@@ -544,12 +674,39 @@ void paintWheel(Canvas c, Offset ctr, double r, WheelStyle w, double turn,
   }
 
   c.rotate(turn);
+  // Tread blocks round the tyre, so the spin reads even at a glance.
+  final tread = Paint()
+    ..color = shade(tyreColor, 0.1)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = r * 0.17;
+  const blocks = 14;
+  for (var i = 0; i < blocks; i++) {
+    c.drawArc(Rect.fromCircle(center: Offset.zero, radius: r * 0.86),
+        i * 2 * math.pi / blocks, math.pi / blocks, false, tread);
+  }
   switch (w) {
     case WheelStyle.classic:
-      c.drawCircle(Offset.zero, r * 0.6, Paint()..color = const Color(0xFF4CC9F0));
-      c.drawCircle(Offset.zero, r * 0.6, _stroke);
-      c.drawCircle(Offset.zero, r * 0.3, Paint()..color = const Color(0xFF1D3557));
-      c.drawCircle(Offset(0, -r * 0.45), r * 0.08, Paint()..color = Colors.white);
+      c.drawCircle(
+          Offset.zero,
+          r * 0.56,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFFD84A), Color(0xFFFFB300)],
+            ).createShader(Rect.fromCircle(center: Offset.zero, radius: r * 0.56)));
+      c.drawCircle(Offset.zero, r * 0.56, _stroke);
+      final spoke = Paint()
+        ..color = kInk
+        ..strokeWidth = r * 0.08
+        ..strokeCap = StrokeCap.round;
+      for (var i = 0; i < 4; i++) {
+        final a = i * math.pi / 4;
+        final d = Offset(math.cos(a), math.sin(a)) * r * 0.5;
+        c.drawLine(-d, d, spoke);
+      }
+      c.drawCircle(Offset.zero, r * 0.18, Paint()..color = Colors.white);
+      c.drawCircle(Offset.zero, r * 0.18, _stroke);
       break;
     case WheelStyle.monster:
       c.drawCircle(Offset.zero, r * 0.55, Paint()..color = const Color(0xFFFF8C42));
@@ -614,12 +771,24 @@ void paintDriver(Canvas c, DriverKind d, Offset ctr, double r,
 
   switch (d) {
     case DriverKind.bear:
-      const fur = Color(0xFFB07D4F);
-      c.drawCircle(ctr + Offset(-r * 0.75, -r * 0.75), r * 0.38, Paint()..color = fur);
-      c.drawCircle(ctr + Offset(r * 0.75, -r * 0.75), r * 0.38, Paint()..color = fur);
+      const fur = Color(0xFFC98547);
+      final line = Paint()
+        ..color = kInk
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.12;
+      for (final sx in [-1.0, 1.0]) {
+        final ear = ctr + Offset(sx * r * 0.75, -r * 0.75);
+        c.drawCircle(ear, r * 0.38, Paint()..color = shade(fur, -0.08));
+        c.drawCircle(ear, r * 0.38, line);
+      }
       c.drawCircle(ctr, r, Paint()..color = fur);
+      c.drawCircle(ctr, r, line);
       c.drawCircle(ctr + Offset(0, r * 0.35), r * 0.45,
-          Paint()..color = const Color(0xFFE8C9A0));
+          Paint()..color = const Color(0xFFFFE1BA));
+      c.drawCircle(ctr + Offset(-r * 0.62, r * 0.2), r * 0.16,
+          Paint()..color = const Color(0x99FF9AA8));
+      c.drawCircle(ctr + Offset(r * 0.62, r * 0.2), r * 0.16,
+          Paint()..color = const Color(0x99FF9AA8));
       eyes();
       c.drawOval(
           Rect.fromCenter(center: ctr + Offset(0, r * 0.22), width: r * 0.36, height: r * 0.24),
