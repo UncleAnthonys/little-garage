@@ -377,12 +377,25 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
     if (_flames.every((f) => f <= 0)) _finish();
   }
 
+  /// Moves [pos] towards [want] on a spring, in small steps so it stays
+  /// steady however slow the frame was. Returns the new (pos, vel).
+  static (Offset, Offset) _spring(
+      Offset pos, Offset vel, Offset want, double stiff, double damp, double dt) {
+    var left = dt;
+    while (left > 0) {
+      final h = math.min(left, 1 / 240);
+      vel += ((want - pos) * stiff - vel * damp) * h;
+      pos += vel * h;
+      left -= h;
+    }
+    return (pos, vel);
+  }
+
   void _tickHook(double dt) {
     final rest = _tip + Offset(0, 70 * _k);
     final target = _finger ?? (_hooked ? _hook : rest);
     // The hook chases the finger on a spring, so it feels heavy.
-    _hookVel += ((target - _hook) * 160 - _hookVel * 14) * dt;
-    _hook += _hookVel * dt;
+    (_hook, _hookVel) = _spring(_hook, _hookVel, target, 160, 14, dt);
 
     final grabPoint = _tree + Offset(0, -26 * _k);
     if (!_hooked && !_treeDown && _finger != null &&
@@ -393,13 +406,9 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
       widget.onProgress(_progress);
     }
     if (_hooked) {
-      final want = _hook + Offset(0, 26 * _k);
-      _treeVel += ((want - _tree) * 90 - _treeVel * 10) * dt;
-      _tree += _treeVel * dt;
+      (_tree, _treeVel) = _spring(_tree, _treeVel, _hook + Offset(0, 26 * _k), 90, 10, dt);
     } else if (_treeDown) {
-      final want = _target.center;
-      _treeVel += ((want - _tree) * 120 - _treeVel * 12) * dt;
-      _tree += _treeVel * dt;
+      (_tree, _treeVel) = _spring(_tree, _treeVel, _target.center, 120, 12, dt);
     }
   }
 
@@ -410,8 +419,7 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
       final want = held ? _finger! + _grab : (it.placed ? (it.slot ?? it.pos) : _sc(it.home));
       final stiff = held ? 900.0 : 260.0;
       final damp = held ? 55.0 : 16.0;
-      it.vel += ((want - it.pos) * stiff - it.vel * damp) * dt;
-      it.pos += it.vel * dt;
+      (it.pos, it.vel) = _spring(it.pos, it.vel, want, stiff, damp, dt);
       if (it.placed && widget.rescue == Rescue.crowd) it.gone = math.min(1, it.gone + dt * 2.5);
     }
   }
