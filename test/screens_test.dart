@@ -133,7 +133,42 @@ void main() {
         (w.painter as SimpleVehiclePainter).look.type == VehicleType.fireEngine);
     expect(fireEngine, findsOneWidget);
     await tester.tap(fireEngine);
-    await run(tester, const Duration(seconds: 7), steps: 40);
+    // The fire engine drives in, then the child sprays the flames.
+    await run(tester, const Duration(seconds: 3), steps: 30);
+    expect(s.completed.contains(m.id), isFalse);
+    final hose = await tester.startGesture(const Offset(420, 197));
+    await run(tester, const Duration(milliseconds: 2500), steps: 50);
+    await hose.up();
+    await run(tester, const Duration(seconds: 5), steps: 40);
+    expect(s.completed.contains(m.id), isTrue);
+    expect(tester.takeException(), isNull);
+    await teardown(tester);
+  });
+
+  testWidgets('dispatch: dragging every rock into the dump truck finishes the job', (tester) async {
+    await setSize(tester, phone);
+    final s = await freshState();
+    final m = missions.firstWhere((m) => m.rescue == Rescue.rocks);
+    await tester.pumpWidget(host(s, DispatchScreen(mission: m)));
+    await run(tester, const Duration(seconds: 1));
+    final truck = find.byWidgetPredicate((w) =>
+        w is CustomPaint &&
+        w.painter is SimpleVehiclePainter &&
+        (w.painter as SimpleVehiclePainter).look.type == VehicleType.dumpTruck);
+    await tester.tap(truck);
+    await run(tester, const Duration(seconds: 3), steps: 30);
+    // Scene is 0.8625x at (163.25, 104); the tipper's centre is near (622, 298).
+    Offset sc(double x, double y) => Offset(163.25 + 0.8625 * x, 104 + 0.8625 * y);
+    const rocks = [(304.0, 172.0), (326.0, 198.0), (280.0, 200.0), (350.0, 238.0), (300.0, 230.0), (250.0, 236.0)];
+    for (final (x, y) in rocks) {
+      final g = await tester.startGesture(sc(x, y));
+      await run(tester, const Duration(milliseconds: 100), steps: 4);
+      await g.moveTo(const Offset(622, 298));
+      await run(tester, const Duration(milliseconds: 400), steps: 12);
+      await g.up();
+      await run(tester, const Duration(milliseconds: 400), steps: 8);
+    }
+    await run(tester, const Duration(seconds: 5), steps: 40);
     expect(s.completed.contains(m.id), isTrue);
     expect(tester.takeException(), isNull);
     await teardown(tester);

@@ -80,6 +80,43 @@ void main() {
       await g.up();
       await run(t, const Duration(milliseconds: 300), steps: 6);
     });
+    Future<void> Function(WidgetTester) sendThen(VehicleType v, Future<void> Function(WidgetTester) play) =>
+        (t) async {
+          await t.tap(find.byWidgetPredicate((w) =>
+              w is CustomPaint &&
+              w.painter is SimpleVehiclePainter &&
+              (w.painter as SimpleVehiclePainter).look.type == v));
+          await run(t, const Duration(seconds: 3), steps: 30);
+          await play(t);
+        };
+    Offset sc(double x, double y) => Offset(163.25 + 0.8625 * x, 104 + 0.8625 * y);
+    await shot(tester, '30_job_fire_spray', DispatchScreen(mission: missionById('bakery_fire')),
+        wait: const Duration(seconds: 1),
+        act: sendThen(VehicleType.fireEngine, (t) async {
+          await t.startGesture(sc(270, 100));
+          await run(t, const Duration(milliseconds: 700), steps: 14);
+        }));
+    await shot(tester, '31_job_tree_lift', DispatchScreen(mission: missionById('tree_down')),
+        wait: const Duration(seconds: 1),
+        act: sendThen(VehicleType.craneTruck, (t) async {
+          // Drag the hook down to the tree, then lift it up and across.
+          final g = await t.startGesture(const Offset(620, 140));
+          await run(t, const Duration(milliseconds: 100), steps: 4);
+          for (final p in [sc(400, 160), sc(250, 212), sc(250, 212)]) {
+            await g.moveTo(p);
+            await run(t, const Duration(milliseconds: 500), steps: 12);
+          }
+          await g.moveTo(sc(230, 150));
+          await run(t, const Duration(milliseconds: 500), steps: 12);
+        }));
+    await shot(tester, '32_job_bus_board', DispatchScreen(mission: missionById('bus_stop')),
+        wait: const Duration(seconds: 1),
+        act: sendThen(VehicleType.bus, (t) async {
+          final g = await t.startGesture(sc(170, 240));
+          await run(t, const Duration(milliseconds: 100), steps: 4);
+          await g.moveTo(sc(330, 150));
+          await run(t, const Duration(milliseconds: 300), steps: 8);
+        }));
     await shot(tester, '20_town_start', const TownScreen(), wait: const Duration(seconds: 4));
     await shot(tester, '21_town_grown', const TownScreen(), wait: const Duration(seconds: 4), prep: (s) {
       for (final p in projects) {

@@ -972,13 +972,16 @@ const double kSceneW = 600;
 const double kSceneH = 320;
 
 /// [solved] 0..1 fades the problem away.
-void paintRescueScene(Canvas c, Rescue r, double t, double solved) {
+/// [handsOn] leaves out the things the child moves themselves (flames,
+/// the tree, rocks, people, the plaster); the hands-on layer draws those.
+void paintRescueScene(Canvas c, Rescue r, double t, double solved, {bool handsOn = false}) {
   final grass = Paint()..color = const Color(0xFF8BC34A);
   c.drawRect(const Rect.fromLTWH(0, 270, kSceneW, 50), grass);
   final problem = 1 - solved;
   switch (r) {
     case Rescue.fire:
       _house(c, const Offset(300, 270), const Color(0xFFFFE5EC), 'BAKERY');
+      if (handsOn) break;
       if (problem > 0) {
         for (var i = 0; i < 5; i++) {
           final x = 230 + i * 34.0;
@@ -1005,7 +1008,9 @@ void paintRescueScene(Canvas c, Rescue r, double t, double solved) {
     case Rescue.tree:
       c.drawRect(const Rect.fromLTWH(0, 240, kSceneW, 40), Paint()..color = const Color(0xFF7D7A91));
       c.drawRect(const Rect.fromLTWH(0, 257, kSceneW, 4), Paint()..color = Colors.white);
-      if (problem > 0) {
+      if (handsOn) {
+        // The child moves the tree.
+      } else if (problem > 0) {
         c.save();
         c.translate(0, -solved * 160);
         c.drawRRect(RRect.fromLTRBR(150, 232, 470, 252, const Radius.circular(10)),
@@ -1022,7 +1027,7 @@ void paintRescueScene(Canvas c, Rescue r, double t, double solved) {
       break;
     case Rescue.rocks:
       c.drawRect(const Rect.fromLTWH(0, 250, kSceneW, 30), Paint()..color = const Color(0xFFC9A66B));
-      if (problem > 0) {
+      if (problem > 0 && !handsOn) {
         final rock = Paint()..color = fade(const Color(0xFF8D99AE), problem);
         for (final (x, y, rr) in const [(250.0, 236.0, 30.0), (300.0, 230.0, 36.0), (350.0, 238.0, 28.0), (280.0, 200.0, 26.0), (326.0, 198.0, 24.0), (304.0, 172.0, 22.0)]) {
           c.drawCircle(Offset(x, y), rr, rock);
@@ -1055,7 +1060,10 @@ void paintRescueScene(Canvas c, Rescue r, double t, double solved) {
         ..strokeCap = StrokeCap.round);
       paintFigure(c, ella, const Offset(260, 274), 80, mood: solved > 0.5 ? 1 : -1, shirt: const Color(0xFFFF6FB5), sitting: true);
       // Plaster.
-      c.drawRRect(RRect.fromLTRBR(276, 252, 292, 260, const Radius.circular(3)), Paint()..color = const Color(0xFFF2D7B6));
+      if (!handsOn) {
+        c.drawRRect(RRect.fromLTRBR(276, 252, 292, 260, const Radius.circular(3)),
+            Paint()..color = const Color(0xFFF2D7B6));
+      }
       paintFigure(c, kit, const Offset(160, 270), 90, mood: solved > 0.5 ? 1 : -0.5, shirt: const Color(0xFF4CC9F0));
       break;
     case Rescue.crowd:
@@ -1067,7 +1075,7 @@ void paintRescueScene(Canvas c, Rescue r, double t, double solved) {
       c.drawCircle(const Offset(110, 110), 22, Paint()..color = const Color(0xFFE63946));
       c.drawCircle(const Offset(110, 110), 14, Paint()..color = Colors.white);
       c.drawRect(const Rect.fromLTWH(98, 106, 24, 8), Paint()..color = const Color(0xFF3A86FF));
-      if (problem > 0) {
+      if (problem > 0 && !handsOn) {
         final shirts = [const Color(0xFF4CC9F0), const Color(0xFFFF6FB5), const Color(0xFF8AC926), const Color(0xFFFFB703), const Color(0xFF9B5DE5)];
         final folk = [kit, ella, baker, farmer, granny];
         for (var i = 0; i < 5; i++) {
@@ -1121,7 +1129,8 @@ class RescueScenePainter extends CustomPainter {
   final Rescue rescue;
   final double t;
   final double solved;
-  RescueScenePainter(this.rescue, this.t, this.solved);
+  final bool handsOn;
+  RescueScenePainter(this.rescue, this.t, this.solved, {this.handsOn = false});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1129,7 +1138,7 @@ class RescueScenePainter extends CustomPainter {
     canvas.save();
     canvas.translate((size.width - kSceneW * s) / 2, (size.height - kSceneH * s) / 2);
     canvas.scale(s);
-    paintRescueScene(canvas, rescue, t, solved);
+    paintRescueScene(canvas, rescue, t, solved, handsOn: handsOn);
     canvas.restore();
   }
 
