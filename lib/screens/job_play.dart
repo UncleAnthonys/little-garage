@@ -395,7 +395,9 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
     final rest = _tip + Offset(0, 70 * _k);
     final target = _finger ?? (_hooked ? _hook : rest);
     // The hook chases the finger on a spring, so it feels heavy.
-    (_hook, _hookVel) = _spring(_hook, _hookVel, target, 160, 14, dt);
+    final (hook, hookVel) = _spring(_hook, _hookVel, target, 160, 14, dt);
+    _hook = hook;
+    _hookVel = hookVel;
 
     final grabPoint = _tree + Offset(0, -26 * _k);
     if (!_hooked && !_treeDown && _finger != null &&
@@ -406,9 +408,13 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
       widget.onProgress(_progress);
     }
     if (_hooked) {
-      (_tree, _treeVel) = _spring(_tree, _treeVel, _hook + Offset(0, 26 * _k), 90, 10, dt);
+      final (tree, treeVel) = _spring(_tree, _treeVel, _hook + Offset(0, 26 * _k), 90, 10, dt);
+      _tree = tree;
+      _treeVel = treeVel;
     } else if (_treeDown) {
-      (_tree, _treeVel) = _spring(_tree, _treeVel, _target.center, 120, 12, dt);
+      final (tree, treeVel) = _spring(_tree, _treeVel, _target.center, 120, 12, dt);
+      _tree = tree;
+      _treeVel = treeVel;
     }
   }
 
@@ -419,7 +425,9 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
       final want = held ? _finger! + _grab : (it.placed ? (it.slot ?? it.pos) : _sc(it.home));
       final stiff = held ? 900.0 : 260.0;
       final damp = held ? 55.0 : 16.0;
-      (it.pos, it.vel) = _spring(it.pos, it.vel, want, stiff, damp, dt);
+      final (pos, vel) = _spring(it.pos, it.vel, want, stiff, damp, dt);
+      it.pos = pos;
+      it.vel = vel;
       if (it.placed && widget.rescue == Rescue.crowd) it.gone = math.min(1, it.gone + dt * 2.5);
     }
   }
