@@ -312,9 +312,9 @@ class _VehicleIntroScreenState extends State<VehicleIntroScreen> with TickerProv
                   child: Text('${_built.length} of ${_parts.length} parts',
                       style: const TextStyle(
                           fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: kInk,
-                          shadows: [Shadow(color: Colors.white, blurRadius: 6)])),
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          shadows: [Shadow(color: kInk, offset: Offset(0, 2), blurRadius: 3)])),
                 ),
               ),
               if (_done && !_busy)
