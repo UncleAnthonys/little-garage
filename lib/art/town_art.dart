@@ -15,9 +15,10 @@ void paintTownsperson(Canvas c, Townsperson p, Offset ctr, double r,
   final fur = Paint()..color = p.fur;
   final ink = Paint()..color = kInk;
   final outline = Paint()
-    ..color = fade(kInk, 0.8)
+    ..color = kInk
     ..style = PaintingStyle.stroke
-    ..strokeWidth = r * 0.06;
+    ..strokeWidth = r * 0.09
+    ..strokeJoin = StrokeJoin.round;
 
   // Ears behind the head.
   switch (p.ears) {
@@ -249,13 +250,20 @@ void paintFigure(Canvas c, Townsperson p, Offset feet, double h,
   final bodyH = sitting ? h * 0.32 : h * 0.45;
   final body = RRect.fromRectAndRadius(
       Rect.fromLTWH(feet.dx - r * 0.75, feet.dy - bodyH, r * 1.5, bodyH), Radius.circular(r * 0.5));
-  c.drawRRect(body, Paint()..color = shirt);
   c.drawRRect(
       body,
       Paint()
-        ..color = fade(kInk, 0.8)
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [shade(shirt, 0.08), shade(shirt, -0.06)],
+        ).createShader(body.outerRect));
+  c.drawRRect(
+      body,
+      Paint()
+        ..color = kInk
         ..style = PaintingStyle.stroke
-        ..strokeWidth = r * 0.08);
+        ..strokeWidth = r * 0.1);
   paintTownsperson(c, p, Offset(feet.dx, feet.dy - bodyH - r * 0.8), r, mood: mood);
 }
 
@@ -295,13 +303,80 @@ class CarLook {
 final Paint _ink = Paint()
   ..color = kInk
   ..style = PaintingStyle.stroke
-  ..strokeWidth = 2.5
-  ..strokeJoin = StrokeJoin.round;
+  ..strokeWidth = 3.5
+  ..strokeJoin = StrokeJoin.round
+  ..strokeCap = StrokeCap.round;
 
+const Color _glassFill = Color(0xFFBDE8F5);
+
+/// House style fill: light-to-base gradient, a darker lower band on big
+/// panels, an ink outline. Glass gets a sky gradient and a shine.
 void _fs(Canvas c, Path p, Color fill) {
-  c.drawPath(p, Paint()..color = fill);
+  final b = p.getBounds();
+  if (fill == _glassFill) {
+    c.drawPath(
+        p,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFE6F7FF), Color(0xFF8FD3F5)],
+          ).createShader(b));
+    c.save();
+    c.clipPath(p);
+    c.drawLine(b.topLeft + Offset(b.width * 0.18, b.height * 0.2),
+        b.topLeft + Offset(b.width * 0.42, b.height * 0.2),
+        Paint()
+          ..color = fade(Colors.white, 0.85)
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round);
+    c.restore();
+    c.drawPath(p, _ink);
+    return;
+  }
+  c.drawPath(
+      p,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [shade(fill, 0.09), fill],
+        ).createShader(b));
+  if (b.height > 24) {
+    c.save();
+    c.clipPath(p);
+    c.drawRect(Rect.fromLTRB(b.left - 2, b.bottom - b.height * 0.24, b.right + 2, b.bottom + 2),
+        Paint()..color = shade(fill, -0.1));
+    c.restore();
+  }
   c.drawPath(p, _ink);
 }
+
+/// A thick stroke with an ink edge, for arms, booms and chutes.
+void _limb(Canvas c, Offset a, Offset b, double width, Color color) {
+  c.drawLine(a, b,
+      Paint()
+        ..color = kInk
+        ..strokeWidth = width + 6
+        ..strokeCap = StrokeCap.round);
+  c.drawLine(a, b,
+      Paint()
+        ..color = color
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round);
+  final n = (b - a) / (b - a).distance;
+  c.drawLine(a + Offset(n.dy, -n.dx) * width * 0.22 + n * width * 0.4,
+      b + Offset(n.dy, -n.dx) * width * 0.22 - n * width * 0.4,
+      Paint()
+        ..color = fade(Colors.white, 0.45)
+        ..strokeWidth = width * 0.22
+        ..strokeCap = StrokeCap.round);
+}
+
+/// A plain rectangle in house style (chassis rails and the like).
+void _rail(Canvas c, Rect r) =>
+    _fs(c, Path()..addRRect(RRect.fromRectAndRadius(r, const Radius.circular(5))),
+        const Color(0xFF4A4F7A));
 
 void _wheel(Canvas c, Offset ctr, double r, double turn, {bool flat = false, bool loose = false, double t = 0}) {
   c.save();
@@ -311,10 +386,26 @@ void _wheel(Canvas c, Offset ctr, double r, double turn, {bool flat = false, boo
     c.scale(1.16, 0.74);
   }
   if (loose) c.translate(math.sin(t * 40) * 2, 0);
-  c.drawCircle(Offset.zero, r, Paint()..color = const Color(0xFF353A4D));
+  c.drawCircle(Offset.zero, r, Paint()..color = const Color(0xFF2E3050));
   c.drawCircle(Offset.zero, r, _ink);
   c.rotate(turn);
-  c.drawCircle(Offset.zero, r * 0.55, Paint()..color = const Color(0xFFCED4DA));
+  final tread = Paint()
+    ..color = const Color(0xFF454A75)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = r * 0.17;
+  for (var i = 0; i < 12; i++) {
+    c.drawArc(Rect.fromCircle(center: Offset.zero, radius: r * 0.86), i * math.pi / 6,
+        math.pi / 12, false, tread);
+  }
+  c.drawCircle(
+      Offset.zero,
+      r * 0.55,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFF1F3FB), Color(0xFFAEB5D6)],
+        ).createShader(Rect.fromCircle(center: Offset.zero, radius: r * 0.55)));
   c.drawCircle(Offset.zero, r * 0.55, _ink);
   for (var i = 0; i < 4; i++) {
     final a = i * math.pi / 2;
@@ -347,14 +438,17 @@ void paintSimpleVehicle(Canvas c, CarLook look) {
     case VehicleType.fireEngine:
       _truck(c, look, const Color(0xFFE63946), long: true);
       final ladder = Paint()
-        ..color = const Color(0xFFCED4DA)
-        ..strokeWidth = 5;
-      c.drawLine(const Offset(30, 58), const Offset(200, 46), ladder);
-      c.drawLine(const Offset(30, 70), const Offset(200, 58), ladder);
+        ..color = const Color(0xFFE3E7F7)
+        ..strokeWidth = 4;
       for (var x = 40.0; x < 200; x += 18) {
         c.drawLine(Offset(x, 57 - (x - 30) * 0.07), Offset(x, 69 - (x - 30) * 0.07),
-            ladder..strokeWidth = 3);
+            Paint()
+              ..color = kInk
+              ..strokeWidth = 6);
+        c.drawLine(Offset(x, 58 - (x - 30) * 0.07), Offset(x, 68 - (x - 30) * 0.07), ladder);
       }
+      _limb(c, const Offset(30, 58), const Offset(200, 46), 5, const Color(0xFFE3E7F7));
+      _limb(c, const Offset(30, 70), const Offset(200, 58), 5, const Color(0xFFE3E7F7));
       c.drawCircle(const Offset(120, 112), 16, Paint()..color = const Color(0xFFFFD23F));
       c.drawCircle(const Offset(120, 112), 16, _ink);
       _beacon(c, const Offset(250, 40), look.t, const Color(0xFF4C6EF5));
@@ -462,13 +556,9 @@ void paintVehiclePart(Canvas c, VehicleType type, String id, CarLook look) {
             ..close(),
           const Color(0xFFBDE8F5));
     case (VehicleType.digger, 'arm'):
-      final arm = Paint()
-        ..color = const Color(0xFFFFB703)
-        ..strokeWidth = 16
-        ..strokeCap = StrokeCap.round;
       const shoulder = Offset(150, 96), elbow = Offset(80, 34), wrist = Offset(40, 104);
-      c.drawLine(shoulder, elbow, arm);
-      c.drawLine(elbow, wrist, arm);
+      _limb(c, shoulder, elbow, 16, const Color(0xFFFFB703));
+      _limb(c, elbow, wrist, 16, const Color(0xFFFFB703));
       c.drawCircle(elbow, 8, Paint()
         ..color = kInk
         ..style = PaintingStyle.stroke
@@ -506,7 +596,7 @@ void paintVehiclePart(Canvas c, VehicleType type, String id, CarLook look) {
     case (VehicleType.dumpTruck, 'cab'):
       _cab(c, const Color(0xFFFF8C42), 196);
     case (VehicleType.dumpTruck, 'chassis'):
-      c.drawRect(const Rect.fromLTWH(10, 128, 280, 16), Paint()..color = const Color(0xFF495057));
+      _rail(c, const Rect.fromLTWH(10, 128, 280, 16));
       _wheel(c, const Offset(66, 150), 24, look.wheelTurn);
       _wheel(c, const Offset(240, 150), 24, look.wheelTurn);
 
@@ -534,34 +624,41 @@ void paintVehiclePart(Canvas c, VehicleType type, String id, CarLook look) {
       c.drawOval(drum, _ink);
       c.restore();
     case (VehicleType.mixer, 'chute'):
-      c.drawLine(const Offset(18, 92), const Offset(4, 122),
-          Paint()..color = const Color(0xFF6C757D)..strokeWidth = 8..strokeCap = StrokeCap.round);
+      _limb(c, const Offset(18, 92), const Offset(4, 122), 8, const Color(0xFFAEB5D6));
     case (VehicleType.mixer, 'cab'):
       _cab(c, const Color(0xFF3A86FF), 196);
     case (VehicleType.mixer, 'chassis'):
-      c.drawRect(const Rect.fromLTWH(14, 120, 280, 16), Paint()..color = const Color(0xFF495057));
+      _rail(c, const Rect.fromLTWH(14, 120, 280, 16));
       _wheel(c, const Offset(66, 150), 22, look.wheelTurn);
       _wheel(c, const Offset(130, 150), 22, look.wheelTurn);
       _wheel(c, const Offset(244, 150), 22, look.wheelTurn);
 
     // Crane truck.
     case (VehicleType.craneTruck, 'boom'):
-      c.drawLine(const Offset(110, 104), const Offset(30, 6), Paint()
-        ..color = const Color(0xFFFFD23F)
-        ..strokeWidth = 14
-        ..strokeCap = StrokeCap.round);
+      _limb(c, const Offset(110, 104), const Offset(30, 6), 14, const Color(0xFFFFD23F));
     case (VehicleType.craneTruck, 'hook'):
       c.drawLine(const Offset(30, 6), const Offset(30, 60), Paint()
         ..color = kInk
         ..strokeWidth = 2.5);
-      c.drawCircle(const Offset(30, 66), 7, Paint()..color = const Color(0xFF3A86FF));
+      c.drawArc(Rect.fromCircle(center: const Offset(30, 68), radius: 8), -0.3, math.pi + 1.2, false,
+          Paint()
+            ..color = kInk
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 7
+            ..strokeCap = StrokeCap.round);
+      c.drawArc(Rect.fromCircle(center: const Offset(30, 68), radius: 8), -0.3, math.pi + 1.2, false,
+          Paint()
+            ..color = const Color(0xFFC9CEE8)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.5
+            ..strokeCap = StrokeCap.round);
     case (VehicleType.craneTruck, 'counterweight'):
       _fs(c, Path()..addRRect(RRect.fromLTRBR(80, 82, 150, 112, const Radius.circular(6))),
           const Color(0xFF7B4FD6));
     case (VehicleType.craneTruck, 'cab'):
       _cab(c, const Color(0xFFFFD23F), 196);
     case (VehicleType.craneTruck, 'chassis'):
-      c.drawRect(const Rect.fromLTWH(10, 110, 280, 26), Paint()..color = const Color(0xFF495057));
+      _rail(c, const Rect.fromLTWH(10, 110, 280, 26));
       _wheel(c, const Offset(66, 150), 22, look.wheelTurn);
       _wheel(c, const Offset(130, 150), 22, look.wheelTurn);
       _wheel(c, const Offset(244, 150), 22, look.wheelTurn);
@@ -581,10 +678,40 @@ final Paint _ghost = Paint()
 
 /// Draws a buildable vehicle with only [built] parts in place, and the
 /// [target] part as a pale glowing outline to show where it goes.
+///
+/// [landed] is the part that has just snapped in, [landedBounds] where it
+/// sits and [landT] 0..1 through its landing: it squashes, then springs back
+/// with a puff ring.
 void paintVehicleBuild(Canvas c, CarLook look, Set<String> built,
-    {String? target, Rect? targetBounds, double pulse = 0}) {
+    {String? target,
+    Rect? targetBounds,
+    double pulse = 0,
+    String? landed,
+    Rect? landedBounds,
+    double landT = 1}) {
   for (final id in vehiclePaintOrder[look.type]!) {
-    if (built.contains(id)) {
+    if (built.contains(id) && id == landed && landedBounds != null && landT < 1) {
+      final t = landT * 1.4;
+      final sy = 1 - 0.2 * math.exp(-5 * t) * math.cos(14 * t);
+      final sx = 1 + (1 - sy) * 0.6;
+      final base = landedBounds.bottomCenter;
+      c.save();
+      c.translate(base.dx, base.dy);
+      c.scale(sx, sy);
+      c.translate(-base.dx, -base.dy);
+      paintVehiclePart(c, look.type, id, look);
+      c.restore();
+      final ring = landT.clamp(0.0, 1.0);
+      c.drawOval(
+          Rect.fromCenter(
+              center: base,
+              width: landedBounds.width * (0.8 + ring * 0.8),
+              height: 18 + ring * 20),
+          Paint()
+            ..color = fade(Colors.white, 0.7 * (1 - ring))
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 6 * (1 - ring) + 1);
+    } else if (built.contains(id)) {
       paintVehiclePart(c, look.type, id, look);
     } else if (id == target) {
       if (targetBounds != null) {

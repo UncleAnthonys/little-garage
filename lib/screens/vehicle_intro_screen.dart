@@ -50,6 +50,7 @@ class _VehicleIntroScreenState extends State<VehicleIntroScreen> with TickerProv
       vsync: this, duration: const Duration(milliseconds: 500));
 
   final Set<String> _built = {};
+  VehiclePart? _landed;
   String? _bannerTitle;
   String? _bannerLine;
   int _burst = 0;
@@ -140,6 +141,7 @@ class _VehicleIntroScreenState extends State<VehicleIntroScreen> with TickerProv
     Sfx.snap();
     setState(() {
       _built.add(part.id);
+      _landed = part;
       _busy = true;
       _bannerTitle = part.name;
       _bannerLine = part.line;
@@ -199,7 +201,10 @@ class _VehicleIntroScreenState extends State<VehicleIntroScreen> with TickerProv
                 rect: area.shift(Offset(0, bounce)),
                 child: CustomPaint(
                   painter: _BuildPainter(look, Set.of(_built),
-                      target: _busy ? null : next, pulse: _pulse.value),
+                      target: _busy ? null : next,
+                      pulse: _pulse.value,
+                      landed: _landed,
+                      landT: _snap.value),
                 ),
               ),
             ];
@@ -214,14 +219,19 @@ class _VehicleIntroScreenState extends State<VehicleIntroScreen> with TickerProv
                   onPanEnd: (_) => _dragEnd(next, area, scale),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2FA4E7),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF8FE0FF), Color(0xFF1E9BEB)],
+                      ),
                       borderRadius: BorderRadius.circular(26),
                       border: Border.all(color: Colors.white, width: 5),
                       boxShadow: [
                         BoxShadow(
-                            color: fade(const Color(0xFFFFE066), 0.3 + 0.5 * _pulse.value),
-                            blurRadius: 20,
-                            spreadRadius: 2),
+                            color: fade(const Color(0xFFFFE14A), 0.5 + 0.5 * _pulse.value),
+                            spreadRadius: 7 + 3 * _pulse.value),
+                        const BoxShadow(color: kInk, offset: Offset(0, 6), spreadRadius: 4),
+                        const BoxShadow(color: kInk, spreadRadius: 4),
                       ],
                     ),
                     child: Opacity(
@@ -338,7 +348,10 @@ class _BuildPainter extends CustomPainter {
   final Set<String> built;
   final VehiclePart? target;
   final double pulse;
-  _BuildPainter(this.look, this.built, {this.target, this.pulse = 0});
+  final VehiclePart? landed;
+  final double landT;
+  _BuildPainter(this.look, this.built,
+      {this.target, this.pulse = 0, this.landed, this.landT = 1});
 
   @override
   void paint(Canvas c, Size size) {
@@ -347,7 +360,12 @@ class _BuildPainter extends CustomPainter {
     c.translate((size.width - kSimpleW * s) / 2, (size.height - kSimpleH * s) / 2);
     c.scale(s);
     paintVehicleBuild(c, look, built,
-        target: target?.id, targetBounds: target?.area, pulse: pulse);
+        target: target?.id,
+        targetBounds: target?.area,
+        pulse: pulse,
+        landed: landed?.id,
+        landedBounds: landed?.area,
+        landT: landT);
     c.restore();
   }
 
