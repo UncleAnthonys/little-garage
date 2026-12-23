@@ -203,7 +203,7 @@ void main() {
     // Push the speed lever right to the top (fast) and leave it there.
     final leverX = phone.width - 24 - 48;
     final go = await tester.startGesture(Offset(leverX, phone.height - 40));
-    await go.moveTo(Offset(leverX, phone.height - 18 - 214));
+    await go.moveTo(Offset(leverX, phone.height - 18 - 240));
     var cracked = false;
     for (var i = 0; i < 120 && !cracked; i++) {
       await tester.pump(const Duration(milliseconds: 50));

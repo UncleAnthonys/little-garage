@@ -23,7 +23,7 @@ class SpeedLever extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       final h = c.maxHeight;
-      final knob = c.maxWidth * 0.9;
+      final knob = c.maxWidth * 0.66;
       double toValue(Offset p) => (1 - (p.dy - knob / 2) / (h - knob)).clamp(0.0, 1.0);
       void set(Offset p) {
         var v = toValue(p);
@@ -50,7 +50,7 @@ class _LeverPainter extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    final trackW = s.width * 0.46;
+    final trackW = s.width * 0.56;
     final left = (s.width - trackW) / 2;
     final top = knob / 2, bottom = s.height - knob / 2;
     double yOf(double v) => bottom - (bottom - top) * v;

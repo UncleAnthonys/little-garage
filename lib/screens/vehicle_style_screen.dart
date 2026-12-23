@@ -72,16 +72,19 @@ class _VehicleStyleScreenState extends State<VehicleStyleScreen>
     return Scaffold(
       body: LayoutBuilder(builder: (context, c) {
         final size = Size(c.maxWidth, c.maxHeight);
-        final pot = math.min(58.0, (size.width - 200) / 9);
-        final artH = math.max(80.0, size.height - 96 - pot * 2 - 60);
+        // Vehicle big on the left, paint and stickers in a panel on the right.
+        final panelW = math.min(size.width * 0.46, 420.0);
+        final pot = math.min(56.0, (panelW - 20) / 4.6);
+        final artW = size.width - panelW - 40;
+        final artH = math.min(artW * kSimpleH / kSimpleW, size.height - 120);
         return Stack(children: [
           const Positioned.fill(child: CustomPaint(painter: GaragePainter())),
           // The vehicle, popping when it changes.
           Positioned(
-            left: 0,
-            right: 0,
-            top: 86,
-            height: artH,
+            left: 16,
+            width: artW,
+            top: 90,
+            bottom: 16,
             child: AnimatedBuilder(
               animation: _pop,
               builder: (context, child) {
@@ -98,53 +101,49 @@ class _VehicleStyleScreenState extends State<VehicleStyleScreen>
               ),
             ),
           ),
-          // Paint pots.
+          // Paint pots, then stickers.
           Positioned(
-            left: 0,
-            right: 0,
-            bottom: pot + 34,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              _choice(
-                size: pot,
-                selected: current == null,
-                color: Colors.white,
-                onTap: () => _paint(null),
-                child: const Icon(Icons.replay_rounded, color: kInk),
-              ),
-              for (final p in paintChoices)
+            right: 16,
+            width: panelW,
+            top: 90,
+            bottom: 12,
+            child: Center(
+              child: Wrap(alignment: WrapAlignment.center, runSpacing: 10, children: [
                 _choice(
                   size: pot,
-                  selected: current == p.color,
-                  color: p.color,
-                  onTap: () => _paint(p),
-                ),
-            ]),
-          ),
-          // Stickers.
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 18,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              _choice(
-                size: pot,
-                selected: badge == null,
-                color: Colors.white,
-                onTap: () => _badge(null),
-                child: const Icon(Icons.block_rounded, color: kInk),
-              ),
-              for (final k in StickerKind.values)
-                _choice(
-                  size: pot,
-                  selected: badge == k,
+                  selected: current == null,
                   color: Colors.white,
-                  onTap: () => _badge(k),
-                  child: CustomPaint(
-                    size: Size.square(pot * 0.7),
-                    painter: _StickerIcon(k),
-                  ),
+                  onTap: () => _paint(null),
+                  child: const Icon(Icons.replay_rounded, color: kInk),
                 ),
-            ]),
+                for (final p in paintChoices)
+                  _choice(
+                    size: pot,
+                    selected: current == p.color,
+                    color: p.color,
+                    onTap: () => _paint(p),
+                  ),
+                SizedBox(width: panelW, height: 4),
+                _choice(
+                  size: pot,
+                  selected: badge == null,
+                  color: Colors.white,
+                  onTap: () => _badge(null),
+                  child: const Icon(Icons.block_rounded, color: kInk),
+                ),
+                for (final k in StickerKind.values)
+                  _choice(
+                    size: pot,
+                    selected: badge == k,
+                    color: Colors.white,
+                    onTap: () => _badge(k),
+                    child: CustomPaint(
+                      size: Size.square(pot * 0.7),
+                      painter: _StickerIcon(k),
+                    ),
+                  ),
+              ]),
+            ),
           ),
           Positioned(
             top: 14,
@@ -156,8 +155,8 @@ class _VehicleStyleScreenState extends State<VehicleStyleScreen>
           const Positioned(right: 20, top: 20, child: StarCounter()),
           if (vehicleParts.containsKey(widget.type))
             Positioned(
-              right: 20,
-              top: 96,
+              left: 20,
+              bottom: 16,
               child: IconBubble(Icons.build_rounded,
                   size: 60,
                   color: const Color(0xFF9B5DE5),

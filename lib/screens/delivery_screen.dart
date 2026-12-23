@@ -320,7 +320,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> with SingleTickerProvid
           ));
           // Speedometer: green is gentle, red is too fast for bumps.
           children.add(Positioned(
-            right: 24,
+            right: 136,
             top: 86,
             width: 120,
             height: 72,
@@ -337,7 +337,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> with SingleTickerProvid
             right: 24,
             bottom: 18,
             width: 96,
-            height: math.min(230.0, _size.height * 0.55),
+            height: math.min(260.0, _size.height * 0.62),
             child: SpeedLever(
               value: _lever,
               slow: _gentle / _maxForward,
