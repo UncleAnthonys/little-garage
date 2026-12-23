@@ -11,6 +11,7 @@ import 'drive_screen.dart';
 import 'town_screen.dart';
 import 'spot_screen.dart';
 import 'wash_screen.dart';
+import 'fleet_screen.dart';
 
 /// The hub after building. Tap any part to hear its name and see it work
 /// (Mechanic Mode); pick wash, customise, stickers or drive.
@@ -110,6 +111,7 @@ class _GarageScreenState extends State<GarageScreen>
                     : Navigator.of(context).maybePop()),
           ),
           const Positioned(right: 20, top: 20, child: StarCounter()),
+          const Positioned(right: 20, top: 88, child: FleetBubble(size: 56)),
           Positioned(
             left: 0,
             right: 0,

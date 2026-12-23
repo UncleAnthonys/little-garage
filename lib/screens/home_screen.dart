@@ -11,6 +11,7 @@ import '../widgets/ui.dart';
 import 'assemble_screen.dart';
 import 'town_screen.dart';
 import 'parent_screen.dart';
+import 'fleet_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -124,6 +125,8 @@ class _HomeScreenState extends State<HomeScreen>
 
           // Stars.
           const Positioned(left: 20, top: 20, child: StarCounter()),
+
+          if (s.everBuilt) const Positioned(right: 86, top: 16, child: FleetBubble(size: 60)),
 
           // Parent zone (behind a grown-up question).
           Positioned(

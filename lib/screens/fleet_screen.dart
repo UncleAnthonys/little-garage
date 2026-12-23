@@ -9,7 +9,7 @@ import '../state/game_state.dart';
 import '../widgets/fleet_art.dart';
 import '../widgets/ui.dart';
 import 'garage_screen.dart';
-import 'vehicle_intro_screen.dart';
+import 'vehicle_style_screen.dart';
 
 /// The child's fleet, parked in bays. Empty bays show the outline of
 /// vehicles still to come.
@@ -44,11 +44,10 @@ class FleetScreen extends StatelessWidget {
                         } else if (v == VehicleType.towTruck) {
                           Navigator.of(context)
                               .push(MaterialPageRoute(builder: (_) => const GarageScreen()));
-                        } else if (vehicleParts.containsKey(v)) {
-                          Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => VehicleIntroScreen(type: v, joining: false)));
                         } else {
                           Voice.instance.say(vehicleJobs[v]!);
+                          Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => VehicleStyleScreen(type: v)));
                         }
                       },
                       child: Container(
@@ -96,4 +95,16 @@ class FleetScreen extends StatelessWidget {
       }),
     );
   }
+}
+
+/// Opens the fleet from anywhere: see every vehicle and make it yours.
+class FleetBubble extends StatelessWidget {
+  final double size;
+  const FleetBubble({super.key, this.size = 60});
+
+  @override
+  Widget build(BuildContext context) => IconBubble(Icons.garage_rounded,
+      size: size,
+      color: const Color(0xFF4C6EF5),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FleetScreen())));
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/missions.dart';
+import '../data/models.dart';
 import 'truck_art.dart';
 
 // ---------------------------------------------------------------------------
@@ -287,6 +288,10 @@ class CarLook {
   /// 0..1: fix animation progress for the current fault.
   final double fixing;
 
+  /// The child's own paint for this vehicle, and its badge sticker.
+  final Color? custom;
+  final StickerKind? badge;
+
   const CarLook({
     this.type = VehicleType.car,
     this.color = const Color(0xFF3A86FF),
@@ -297,7 +302,12 @@ class CarLook {
     this.wheelTurn = 0,
     this.t = 0,
     this.fixing = 0,
+    this.custom,
+    this.badge,
   });
+
+  /// The vehicle's main colour: the child's paint, or its usual one.
+  Color main(Color usual) => custom ?? usual;
 }
 
 final Paint _ink = Paint()
@@ -436,7 +446,7 @@ void paintSimpleVehicle(Canvas c, CarLook look) {
       _car(c, look);
       break;
     case VehicleType.fireEngine:
-      _truck(c, look, const Color(0xFFE63946), long: true);
+      _truck(c, look, look.main(const Color(0xFFE63946)), long: true);
       final ladder = Paint()
         ..color = const Color(0xFFE3E7F7)
         ..strokeWidth = 4;
@@ -454,7 +464,7 @@ void paintSimpleVehicle(Canvas c, CarLook look) {
       _beacon(c, const Offset(250, 40), look.t, const Color(0xFF4C6EF5));
       break;
     case VehicleType.ambulance:
-      _van(c, Colors.white);
+      _van(c, look.main(Colors.white));
       c.drawRect(const Rect.fromLTWH(22, 112, 262, 10), Paint()..color = const Color(0xFF2DC653));
       final cross = Paint()..color = const Color(0xFFE63946);
       c.drawRect(const Rect.fromLTWH(88, 64, 12, 36), cross);
@@ -466,7 +476,7 @@ void paintSimpleVehicle(Canvas c, CarLook look) {
     case VehicleType.bus:
       final body = Path()
         ..addRRect(RRect.fromLTRBR(8, 34, 292, 148, const Radius.circular(16)));
-      _fs(c, body, const Color(0xFFFFB703));
+      _fs(c, body, look.main(const Color(0xFFFFB703)));
       c.drawRect(const Rect.fromLTWH(8, 116, 284, 10), Paint()..color = const Color(0xFFE63946));
       for (var i = 0; i < 5; i++) {
         final w = RRect.fromLTRBR(22 + i * 46.0, 48, 58 + i * 46.0, 92, const Radius.circular(6));
@@ -488,7 +498,7 @@ void paintSimpleVehicle(Canvas c, CarLook look) {
       }
       break;
     case VehicleType.postVan:
-      _van(c, const Color(0xFFE63946));
+      _van(c, look.main(const Color(0xFFE63946)));
       // Envelope badge.
       c.drawRect(const Rect.fromLTWH(70, 62, 60, 40), Paint()..color = Colors.white);
       c.drawRect(const Rect.fromLTWH(70, 62, 60, 40), _ink);
@@ -503,7 +513,23 @@ void paintSimpleVehicle(Canvas c, CarLook look) {
       _truck(c, look, const Color(0xFF9B5DE5));
       break;
   }
+  final badge = look.badge;
+  if (badge != null) paintSticker(c, badge, badgeSpot[look.type] ?? const Offset(150, 100), 34);
 }
+
+/// Where each vehicle wears its badge sticker, in the 300 x 180 box.
+const badgeSpot = <VehicleType, Offset>{
+  VehicleType.fireEngine: Offset(160, 104),
+  VehicleType.ambulance: Offset(160, 96),
+  VehicleType.bus: Offset(150, 106),
+  VehicleType.postVan: Offset(180, 90),
+  VehicleType.digger: Offset(150, 112),
+  VehicleType.dumpTruck: Offset(100, 96),
+  VehicleType.mixer: Offset(226, 108),
+  VehicleType.craneTruck: Offset(226, 100),
+  VehicleType.car: Offset(150, 100),
+  VehicleType.electricCar: Offset(150, 100),
+};
 
 // ---------------------------------------------------------------------------
 // Buildable vehicles, drawn part by part so they can be put together.
@@ -536,7 +562,7 @@ void paintVehiclePart(Canvas c, VehicleType type, String id, CarLook look) {
       }
     case (VehicleType.digger, 'body'):
       _fs(c, Path()..addRRect(RRect.fromLTRBR(110, 92, 262, 132, const Radius.circular(10))),
-          const Color(0xFFFFB703));
+          look.main(const Color(0xFFFFB703)));
       _fs(
           c,
           Path()
@@ -545,7 +571,7 @@ void paintVehiclePart(Canvas c, VehicleType type, String id, CarLook look) {
             ..lineTo(240, 40)
             ..lineTo(252, 92)
             ..close(),
-          const Color(0xFFFFB703));
+          look.main(const Color(0xFFFFB703)));
       _fs(
           c,
           Path()
@@ -557,8 +583,8 @@ void paintVehiclePart(Canvas c, VehicleType type, String id, CarLook look) {
           const Color(0xFFBDE8F5));
     case (VehicleType.digger, 'arm'):
       const shoulder = Offset(150, 96), elbow = Offset(80, 34), wrist = Offset(40, 104);
-      _limb(c, shoulder, elbow, 16, const Color(0xFFFFB703));
-      _limb(c, elbow, wrist, 16, const Color(0xFFFFB703));
+      _limb(c, shoulder, elbow, 16, look.main(const Color(0xFFFFB703)));
+      _limb(c, elbow, wrist, 16, look.main(const Color(0xFFFFB703)));
       c.drawCircle(elbow, 8, Paint()
         ..color = kInk
         ..style = PaintingStyle.stroke
@@ -594,7 +620,7 @@ void paintVehiclePart(Canvas c, VehicleType type, String id, CarLook look) {
         c.drawCircle(Offset(40 + i * 24.0, 58 - (i % 2) * 6.0), 14, Paint()..color = const Color(0xFF9C6B4E));
       }
     case (VehicleType.dumpTruck, 'cab'):
-      _cab(c, const Color(0xFFFF8C42), 196);
+      _cab(c, look.main(const Color(0xFFFF8C42)), 196);
     case (VehicleType.dumpTruck, 'chassis'):
       _rail(c, const Rect.fromLTWH(10, 128, 280, 16));
       _wheel(c, const Offset(66, 150), 24, look.wheelTurn);
@@ -626,7 +652,7 @@ void paintVehiclePart(Canvas c, VehicleType type, String id, CarLook look) {
     case (VehicleType.mixer, 'chute'):
       _limb(c, const Offset(18, 92), const Offset(4, 122), 8, const Color(0xFFAEB5D6));
     case (VehicleType.mixer, 'cab'):
-      _cab(c, const Color(0xFF3A86FF), 196);
+      _cab(c, look.main(const Color(0xFF3A86FF)), 196);
     case (VehicleType.mixer, 'chassis'):
       _rail(c, const Rect.fromLTWH(14, 120, 280, 16));
       _wheel(c, const Offset(66, 150), 22, look.wheelTurn);
@@ -656,7 +682,7 @@ void paintVehiclePart(Canvas c, VehicleType type, String id, CarLook look) {
       _fs(c, Path()..addRRect(RRect.fromLTRBR(80, 82, 150, 112, const Radius.circular(6))),
           const Color(0xFF7B4FD6));
     case (VehicleType.craneTruck, 'cab'):
-      _cab(c, const Color(0xFFFFD23F), 196);
+      _cab(c, look.main(const Color(0xFFFFD23F)), 196);
     case (VehicleType.craneTruck, 'chassis'):
       _rail(c, const Rect.fromLTWH(10, 110, 280, 26));
       _wheel(c, const Offset(66, 150), 22, look.wheelTurn);

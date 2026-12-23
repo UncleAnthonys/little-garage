@@ -81,6 +81,11 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
   final Shake _shake = Shake();
   final math.Random _rnd = math.Random();
   WorkFrame? _frame;
+  GameState? _game;
+
+  /// A vehicle's look with the child's own paint.
+  CarLook look(VehicleType v, {double? t}) =>
+      CarLook(type: v, wheelTurn: _wheelTurn, t: t ?? _time, custom: _game?.vehicleColors[v]);
 
   bool _finished = false;
   bool _hint = false;
@@ -635,6 +640,7 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
+    _game = GameScope.of(context);
     return LayoutBuilder(builder: (context, c) {
       final size = Size(c.maxWidth, c.maxHeight);
       _frame = WorkFrame(size);
@@ -853,7 +859,7 @@ class _SitePainter extends CustomPainter {
   }
 
   void _digger(Canvas c) {
-    final look = CarLook(type: VehicleType.digger, wheelTurn: s._wheelTurn, t: s._time);
+    final look = s.look(VehicleType.digger);
     _inBox(c, () {
       paintVehiclePart(c, VehicleType.digger, 'tracks', look);
       paintVehiclePart(c, VehicleType.digger, 'body', look);
@@ -870,7 +876,7 @@ class _SitePainter extends CustomPainter {
     var elbow = sh + Offset(math.cos(base + a), math.sin(base + a)) * l1;
     final other = sh + Offset(math.cos(base - a), math.sin(base - a)) * l1;
     if (other.dy < elbow.dy) elbow = other; // elbow bends upwards
-    const yellow = Color(0xFFFFB703);
+    final yellow = look.main(const Color(0xFFFFB703));
     _limb(c, sh, elbow, 22, yellow);
     // Hydraulic ram along the boom.
     c.drawLine(sh + (elbow - sh) * 0.1 + const Offset(0, 14), sh + (elbow - sh) * 0.7 + const Offset(0, 10),
@@ -909,7 +915,7 @@ class _SitePainter extends CustomPainter {
   }
 
   void _truck(Canvas c, {required bool load}) {
-    final look = CarLook(type: VehicleType.dumpTruck, wheelTurn: s._wheelTurn, t: s._time);
+    final look = s.look(VehicleType.dumpTruck);
     _inBox(c, () {
       // Tipper hinged at the back, lifting at the front.
       c.save();
@@ -969,7 +975,7 @@ class _SitePainter extends CustomPainter {
   }
 
   void _mixer(Canvas c) {
-    final look = CarLook(type: VehicleType.mixer, wheelTurn: s._wheelTurn, t: s._turns * 1.6 + (s._turns >= 2 ? s._time * 0.4 : 0));
+    final look = s.look(VehicleType.mixer, t: s._turns * 1.6 + (s._turns >= 2 ? s._time * 0.4 : 0));
     _inBox(c, () {
       paintVehiclePart(c, VehicleType.mixer, 'drum', look);
       paintVehiclePart(c, VehicleType.mixer, 'cab', look);
@@ -1050,7 +1056,7 @@ class _SitePainter extends CustomPainter {
   }
 
   void _crane(Canvas c) {
-    final look = CarLook(type: VehicleType.craneTruck, wheelTurn: s._wheelTurn, t: s._time);
+    final look = s.look(VehicleType.craneTruck);
     _inBox(c, () {
       paintVehiclePart(c, VehicleType.craneTruck, 'counterweight', look);
       paintVehiclePart(c, VehicleType.craneTruck, 'cab', look);

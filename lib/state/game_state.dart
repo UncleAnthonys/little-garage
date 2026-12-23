@@ -38,6 +38,11 @@ class GameState extends ChangeNotifier {
   /// Vehicles the child owns. The tow truck is theirs from the start.
   Set<VehicleType> fleet = {VehicleType.towTruck};
 
+  /// The child's own paint colour and badge sticker for each fleet vehicle
+  /// (the tow truck keeps its own fuller garage look).
+  Map<VehicleType, Color> vehicleColors = {};
+  Map<VehicleType, StickerKind> vehicleBadges = {};
+
   /// Steps finished on each town project.
   Map<String, int> projectSteps = {};
   AgeBand ageBand = AgeBand.middle;
@@ -106,6 +111,19 @@ class GameState extends ChangeNotifier {
             .map((k, v) => MapEntry(k, (v as num).toInt()));
       }
       completed = (p.getStringList('completed') ?? []).toSet();
+      final rawStyle = p.getString('vehicleStyle');
+      if (rawStyle != null) {
+        final m = jsonDecode(rawStyle) as Map<String, dynamic>;
+        for (final v in VehicleType.values) {
+          final e = m[v.name] as Map<String, dynamic>?;
+          if (e == null) continue;
+          final c = e['c'] as num?;
+          if (c != null) vehicleColors[v] = Color(c.toInt());
+          final b = e['b'] as String?;
+          final kind = StickerKind.values.where((k) => k.name == b);
+          if (kind.isNotEmpty) vehicleBadges[v] = kind.first;
+        }
+      }
       ageBand = AgeBand.values[(p.getInt('ageBand') ?? 1)
           .clamp(0, AgeBand.values.length - 1)];
     } catch (_) {
@@ -136,6 +154,15 @@ class GameState extends ChangeNotifier {
     await p.setInt('ageBand', ageBand.index);
     await p.setStringList('fleet', fleet.map((v) => v.name).toList());
     await p.setString('projectSteps', jsonEncode(projectSteps));
+    await p.setString(
+        'vehicleStyle',
+        jsonEncode({
+          for (final v in {...vehicleColors.keys, ...vehicleBadges.keys})
+            v.name: {
+              if (vehicleColors[v] != null) 'c': vehicleColors[v]!.toARGB32(),
+              if (vehicleBadges[v] != null) 'b': vehicleBadges[v]!.name,
+            },
+        }));
   }
 
   void _changed() {
@@ -239,6 +266,27 @@ class GameState extends ChangeNotifier {
     _changed();
   }
 
+  void setVehicleColor(VehicleType v, Color c) {
+    vehicleColors[v] = c;
+    _changed();
+  }
+
+  /// Puts a vehicle back to its usual paint.
+  void clearVehicleColor(VehicleType v) {
+    vehicleColors.remove(v);
+    _changed();
+  }
+
+  /// Sets or (with null) removes a vehicle's badge sticker.
+  void setVehicleBadge(VehicleType v, StickerKind? k) {
+    if (k == null) {
+      vehicleBadges.remove(v);
+    } else {
+      vehicleBadges[v] = k;
+    }
+    _changed();
+  }
+
   void setWheels(WheelStyle w) {
     wheels = w;
     _changed();
@@ -310,6 +358,8 @@ class GameState extends ChangeNotifier {
     stickers = [];
     wheels = WheelStyle.classic;
     bodyColor = paintChoices[1].color;
+    vehicleColors = {};
+    vehicleBadges = {};
     _changed();
   }
 }

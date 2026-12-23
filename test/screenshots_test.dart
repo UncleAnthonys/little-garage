@@ -21,6 +21,7 @@ import 'package:little_garage/screens/hq_screen.dart';
 import 'package:little_garage/screens/mission_flow.dart';
 import 'package:little_garage/screens/route_screen.dart';
 import 'package:little_garage/screens/site_work.dart';
+import 'package:little_garage/screens/vehicle_style_screen.dart';
 import 'package:little_garage/data/projects.dart';
 import 'package:little_garage/screens/fleet_screen.dart';
 import 'package:little_garage/screens/project_screen.dart';
@@ -119,6 +120,11 @@ void main() {
           await g.moveTo(sc(330, 150));
           await run(t, const Duration(milliseconds: 300), steps: 8);
         }));
+    await shot(tester, '38_style_digger', const VehicleStyleScreen(type: VehicleType.digger), prep: (s) {
+      s.addToFleet(VehicleType.digger);
+      s.setVehicleColor(VehicleType.digger, const Color(0xFFFF6FB5));
+      s.setVehicleBadge(VehicleType.digger, StickerKind.star);
+    });
     await shot(tester, '20_town_start', const TownScreen(), wait: const Duration(seconds: 4));
     await shot(tester, '21_town_grown', const TownScreen(), wait: const Duration(seconds: 4), prep: (s) {
       for (final p in projects) {

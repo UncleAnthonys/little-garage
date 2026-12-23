@@ -9,6 +9,7 @@ import '../data/missions.dart';
 import '../services/voice.dart';
 import '../state/game_state.dart';
 import '../widgets/ui.dart';
+import '../widgets/fleet_art.dart';
 import 'job_play.dart';
 import 'mission_flow.dart';
 
@@ -91,7 +92,7 @@ class _DispatchScreenState extends State<DispatchScreen> with TickerProviderStat
       return CustomPaint(
           painter: VehiclePainter(lookFrom(s, built: allParts, wheelTurn: turn)));
     }
-    return CustomPaint(painter: SimpleVehiclePainter(CarLook(type: v, t: t, wheelTurn: turn)));
+    return CustomPaint(painter: SimpleVehiclePainter(fleetLook(s, v, t: t, turn: turn)));
   }
 
   @override

@@ -13,6 +13,7 @@ import 'drive_screen.dart';
 import 'garage_screen.dart';
 import 'mission_flow.dart';
 import 'spot_screen.dart';
+import 'fleet_screen.dart';
 
 /// The town garage. The phone rings when someone needs help; the job board
 /// shows every mission so favourites can be replayed.
@@ -171,6 +172,8 @@ class _HqScreenState extends State<HqScreen> with SingleTickerProviderStateMixin
                       size: 72,
                       color: const Color(0xFF2EC4B6),
                       onTap: () => _open(const SpotScreen())),
+                  const SizedBox(width: 14),
+                  const FleetBubble(size: 72),
                 ]),
               ),
 

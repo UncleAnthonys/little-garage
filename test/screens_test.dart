@@ -19,6 +19,7 @@ import 'package:little_garage/screens/mission_flow.dart';
 import 'package:little_garage/screens/parent_screen.dart';
 import 'package:little_garage/screens/route_screen.dart';
 import 'package:little_garage/screens/site_work.dart';
+import 'package:little_garage/screens/vehicle_style_screen.dart';
 import 'package:little_garage/screens/spot_screen.dart';
 import 'package:little_garage/screens/wash_screen.dart';
 import 'package:little_garage/data/models.dart';
@@ -49,6 +50,7 @@ void main() {
     'town': () => const TownScreen(firstVisit: true),
     'fleet': () => const FleetScreen(),
     for (final p in projects) 'project_${p.id}': () => ProjectScreen(project: p),
+    'style_digger': () => const VehicleStyleScreen(type: VehicleType.digger),
     for (final v in vehicleParts.keys) 'intro_${v.name}': () => VehicleIntroScreen(type: v),
     'spot': () => const SpotScreen(),
     'parent': () => const ParentScreen(),
