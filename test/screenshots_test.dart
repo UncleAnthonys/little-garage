@@ -78,7 +78,8 @@ void main() {
     });
     await shot(tester, '29_fragile_eggs', DeliveryScreen(mission: missionById('egg_delivery')),
         act: (t) async {
-      final g = await t.startGesture(Offset(phone.width - 80, phone.height - 70));
+      final g = await t.startGesture(Offset(phone.width - 72, phone.height - 40));
+      await g.moveTo(Offset(phone.width - 72, phone.height - 120));
       await run(t, const Duration(milliseconds: 3200), steps: 64);
       await g.up();
       await run(t, const Duration(milliseconds: 300), steps: 6);

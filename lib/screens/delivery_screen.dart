@@ -9,6 +9,7 @@ import '../art/truck_art.dart';
 import '../data/missions.dart';
 import '../services/voice.dart';
 import '../state/game_state.dart';
+import '../widgets/speed_lever.dart';
 import '../widgets/ui.dart';
 import 'mission_flow.dart';
 
@@ -43,7 +44,8 @@ class _DeliveryScreenState extends State<DeliveryScreen> with SingleTickerProvid
 
   double _x = 0;
   double _speed = 0;
-  int _dir = 0; // 1 forward, -1 reverse, 0 coasting
+  int _dir = 0; // -1 while reverse is held
+  double _lever = 0; // speed lever, 0 (stop) to 1 (fast)
   double _time = 0;
   double _wheelTurn = 0;
   double _bumpLift = 0;
@@ -94,7 +96,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> with SingleTickerProvid
       _bumps.addAll([1300 * u, 2600 * u, 3900 * u]);
       _fragileEnd = 5000 * u;
       Voice.instance.say(
-          'These eggs are fragile. That means they break easily! When you see the slow sign, drive slowly over the bump.');
+          'These eggs are fragile. That means they break easily! Slide the lever up to go. When you see the slow sign, slide it down to the green slow part to go gently over the bump.');
     } else {
       final numbers = switch (band) {
         AgeBand.little => [1, 2, 3],
@@ -108,7 +110,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> with SingleTickerProvid
       _parcels.addAll(pick.take(band == AgeBand.little ? 2 : 3));
       if (band == AgeBand.little) _parcels.sort();
       Voice.instance.say(
-          'Your first parcel is for number ${_numberWords[_parcels.first]}. Drive to house number ${_numberWords[_parcels.first]} and stop outside.');
+          'Your first parcel is for number ${_numberWords[_parcels.first]}. Slide the lever up to drive to house number ${_numberWords[_parcels.first]}, then slide it right down to stop outside.');
     }
     setState(() {});
   }
@@ -131,7 +133,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> with SingleTickerProvid
     if (_size == Size.zero || !mounted) return;
     _time += dt;
 
-    final target = _finished ? 0.0 : (_dir > 0 ? _maxForward : (_dir < 0 ? -_maxReverse : 0.0));
+    final target = _finished ? 0.0 : (_dir < 0 ? -_maxReverse : _lever * _maxForward);
     final accel = 520 * _unit * dt;
     if (_speed < target) {
       _speed = math.min(target, _speed + (target == 0 ? 2 * accel : accel));
@@ -330,8 +332,18 @@ class _DeliveryScreenState extends State<DeliveryScreen> with SingleTickerProvid
         if (!_finished) {
           children.add(Positioned(
               left: 20, bottom: 18, child: _pedal(Icons.fast_rewind_rounded, const Color(0xFF4C6EF5), -1, 84)));
+          // Speed lever: stays where it is put. Green is gentle, orange is fast.
           children.add(Positioned(
-              right: 24, bottom: 18, child: _pedal(Icons.speed_rounded, const Color(0xFF2DC653), 1, 112)));
+            right: 24,
+            bottom: 18,
+            width: 96,
+            height: math.min(230.0, _size.height * 0.55),
+            child: SpeedLever(
+              value: _lever,
+              slow: _gentle / _maxForward,
+              onChanged: (v) => setState(() => _lever = v),
+            ),
+          ));
         }
         children.add(Positioned.fill(child: StarBurst(trigger: _burst)));
         return Stack(children: children);

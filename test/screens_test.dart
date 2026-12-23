@@ -200,7 +200,10 @@ void main() {
     final s = await freshState();
     await tester.pumpWidget(host(s, DeliveryScreen(mission: missionById('egg_delivery'))));
     await tester.pump();
-    final go = await tester.startGesture(Offset(phone.width - 80, phone.height - 70));
+    // Push the speed lever right to the top (fast) and leave it there.
+    final leverX = phone.width - 24 - 48;
+    final go = await tester.startGesture(Offset(leverX, phone.height - 40));
+    await go.moveTo(Offset(leverX, phone.height - 18 - 214));
     var cracked = false;
     for (var i = 0; i < 120 && !cracked; i++) {
       await tester.pump(const Duration(milliseconds: 50));
