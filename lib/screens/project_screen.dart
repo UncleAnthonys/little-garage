@@ -5,14 +5,13 @@ import 'package:flutter/material.dart';
 
 import '../art/scenery.dart';
 import '../art/town_art.dart';
-import '../art/town_map_art.dart';
-import '../art/truck_art.dart';
 import '../data/missions.dart';
 import '../data/projects.dart';
 import '../services/voice.dart';
 import '../state/game_state.dart';
 import '../widgets/fleet_art.dart';
 import '../widgets/ui.dart';
+import 'site_work.dart';
 import 'vehicle_intro_screen.dart';
 
 enum _Phase { choose, work, stepDone, finished }
@@ -32,13 +31,11 @@ class _ProjectScreenState extends State<ProjectScreen> with TickerProviderStateM
   late final AnimationController _clock = AnimationController(
       vsync: this, duration: const Duration(seconds: 10))
     ..repeat();
-  late final AnimationController _bounce = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 260));
 
   _Phase _phase = _Phase.choose;
-  double _progress = 0;
-  bool _holding = false;
-  Timer? _holdTimer;
+
+  /// The step being worked on (stays put while "Well done!" shows).
+  int _workStep = 0;
   final Set<VehicleType> _tried = {};
   int _wrong = 0;
   int _burst = 0;
@@ -54,9 +51,7 @@ class _ProjectScreenState extends State<ProjectScreen> with TickerProviderStateM
 
   @override
   void dispose() {
-    _holdTimer?.cancel();
     _clock.dispose();
-    _bounce.dispose();
     super.dispose();
   }
 
@@ -105,50 +100,28 @@ class _ProjectScreenState extends State<ProjectScreen> with TickerProviderStateM
     Sfx.snap();
     setState(() {
       _phase = _Phase.work;
-      _progress = 0;
+      _workStep = s.stepsDone(_p);
     });
-    Future<void>.delayed(const Duration(milliseconds: 1600), () {
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (mounted && _phase == _Phase.work) Voice.instance.say(step.doing);
     });
   }
 
-  void _workTap() {
-    final step = _step;
-    if (_phase != _Phase.work || step == null || step.work != Work.tap) return;
-    Sfx.tap();
-    _bounce.forward(from: 0);
-    setState(() => _progress = math.min(1, _progress + 1 / 6));
-    if (_progress >= 0.999) _stepDone();
-  }
-
-  void _holdStart() {
-    final step = _step;
-    if (_phase != _Phase.work || step == null || step.work != Work.hold) return;
-    _holding = true;
-    _holdTimer?.cancel();
-    _holdTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
-      if (!mounted || !_holding) return;
-      setState(() => _progress = math.min(1, _progress + 0.02));
-      if (_progress >= 0.999) {
-        _holdTimer?.cancel();
-        _stepDone();
-      }
-    });
-  }
-
-  void _holdEnd() {
-    _holding = false;
-    _holdTimer?.cancel();
-  }
+  /// The short how-to shown at the top while working.
+  static String _howTo(Job j) => switch (j) {
+        Job.smash => 'Bash the bucket down on the rocks!',
+        Job.scoop => 'Scoop, then drop it on the heap!',
+        Job.loadTruck => 'Drag the rocks into the truck!',
+        Job.tip => 'Pull the tipper up!',
+        Job.pour => 'Spin the drum, then aim the chute!',
+        Job.lift => 'Hook it, lift it, lower it!',
+      };
 
   Future<void> _stepDone() async {
     final step = _step!;
     final s = GameScope.read(context);
     s.finishStep(_p);
-    setState(() {
-      _phase = _Phase.stepDone;
-      _progress = 0;
-    });
+    setState(() => _phase = _Phase.stepDone);
     Voice.instance.say('Well done! ${step.done}');
     await Future<void>.delayed(const Duration(milliseconds: 3200));
     if (!mounted) return;
@@ -177,64 +150,29 @@ class _ProjectScreenState extends State<ProjectScreen> with TickerProviderStateM
         const top = 100.0;
         final scene = Rect.fromLTWH(0, top, size.width, (cardsTop - top - 6).clamp(120.0, 1000.0));
         return AnimatedBuilder(
-          animation: Listenable.merge([_clock, _bounce]),
+          animation: _clock,
           builder: (context, _) {
             final t = _clock.value * 10;
-            final siteProgress = _phase == _Phase.work ? _progress : 0.0;
+            final working = _phase == _Phase.work || _phase == _Phase.stepDone;
             final children = <Widget>[
               Positioned.fill(child: CustomPaint(painter: SceneryPainter())),
-              Positioned.fromRect(
-                rect: scene,
-                child: CustomPaint(painter: ProjectSitePainter(_p, done, siteProgress, t)),
-              ),
+              if (working)
+                // The vehicle at the site, worked by the child's finger.
+                Positioned.fill(
+                  child: SiteWork(
+                    key: ValueKey('work_${_p.id}_$_workStep'),
+                    project: _p,
+                    done: _workStep,
+                    step: _p.steps[_workStep],
+                    onDone: _stepDone,
+                  ),
+                )
+              else
+                Positioned.fromRect(
+                  rect: scene,
+                  child: IgnorePointer(child: SiteWork(key: ValueKey('site_$done'), project: _p, done: done)),
+                ),
             ];
-
-            // The working vehicle, beside the site. Tap or hold it.
-            if (_phase == _Phase.work && step != null) {
-              final vw = math.min(scene.width * 0.32, scene.height * 0.8 * kSimpleW / kSimpleH);
-              final vh = vw * kSimpleH / kSimpleW;
-              final bob = math.sin(_bounce.value * math.pi) * -10 +
-                  (_holding ? math.sin(t * 40) * 2 : 0);
-              children.add(Positioned(
-                left: size.width * 0.04,
-                top: scene.top + scene.height * 0.72 - vh * 0.9 + bob,
-                width: vw,
-                height: vh,
-                child: Listener(
-                  onPointerDown: (_) => _holdStart(),
-                  onPointerUp: (_) => _holdEnd(),
-                  onPointerCancel: (_) => _holdEnd(),
-                  child: GestureDetector(
-                    onTap: _workTap,
-                    child: fleetVehicleArt(s, step.vehicle, t: t, turn: _progress * 6),
-                  ),
-                ),
-              ));
-              // Progress meter.
-              children.add(Positioned(
-                left: size.width * 0.3,
-                right: size.width * 0.3,
-                bottom: 20,
-                child: Container(
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: kInk, width: 3),
-                  ),
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: _progress.clamp(0.02, 1.0),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2DC653),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ));
-            }
 
             // Vehicle choices.
             if (_phase == _Phase.choose) {
@@ -323,8 +261,8 @@ class _ProjectScreenState extends State<ProjectScreen> with TickerProviderStateM
                 title = done == 0 ? 'What first?' : 'What next?';
                 line = '${_p.title}: step ${done + 1} of ${_p.steps.length}';
               case _Phase.work:
-                title = step == null ? '' : _cap(step.task);
-                line = step?.work == Work.hold ? 'Press and hold the vehicle' : 'Tap the vehicle';
+                title = _howTo(_p.steps[_workStep].job);
+                line = null;
               case _Phase.stepDone:
                 title = 'Well done!';
                 line = '${_p.title}: $done of ${_p.steps.length} done';
@@ -338,7 +276,7 @@ class _ProjectScreenState extends State<ProjectScreen> with TickerProviderStateM
                 top: 14,
                 left: 0,
                 right: 0,
-                child: Center(child: PartBanner(title: title, line: line)),
+                child: IgnorePointer(child: Center(child: PartBanner(title: title, line: line))),
               ),
               const Positioned(left: 20, top: 20, child: BackBubble()),
               const Positioned(right: 20, top: 20, child: StarCounter()),
@@ -362,5 +300,4 @@ class _ProjectScreenState extends State<ProjectScreen> with TickerProviderStateM
     );
   }
 
-  String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }

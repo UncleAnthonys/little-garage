@@ -64,8 +64,26 @@ const vehicleParts = <VehicleType, List<VehiclePart>>{
 // Town projects: each step needs the right vehicle, in the right order.
 // ---------------------------------------------------------------------------
 
-/// How the child does a step once the right vehicle is there.
-enum Work { tap, hold }
+/// What the child does with their finger once the right vehicle is there.
+enum Job {
+  /// Bring the digger's bucket down hard onto big rocks to crack them.
+  smash,
+
+  /// Push the digger's bucket into the ground, then swing it to the heap.
+  scoop,
+
+  /// Drag rocks into the dump truck's tipper; then it drives them away.
+  loadTruck,
+
+  /// Pull the dump truck's tipper up to pour out its load.
+  tip,
+
+  /// Spin the mixer drum round to mix, then aim the chute to pour.
+  pour,
+
+  /// Hook a heavy load with the crane, lift it and lower it into place.
+  lift,
+}
 
 class ProjectStep {
   final VehicleType vehicle;
@@ -73,13 +91,13 @@ class ProjectStep {
   /// What needs doing, phrased to follow "First we need to ..."
   final String task;
 
-  /// Shown and said when the step starts.
+  /// Said when the step starts: how to do it.
   final String doing;
-  final Work work;
+  final Job job;
 
   /// Said when the step is finished: a little fact about why.
   final String done;
-  const ProjectStep(this.vehicle, this.task, this.doing, this.work, this.done);
+  const ProjectStep(this.vehicle, this.task, this.doing, this.job, this.done);
 }
 
 enum Area { garageStreet, riverside, hillFarm }
@@ -132,11 +150,13 @@ const projects = <TownProject>[
     x: 760,
     choices: [VehicleType.digger, VehicleType.dumpTruck, VehicleType.towTruck],
     steps: [
-      ProjectStep(VehicleType.digger, 'break up the big rocks', 'Tap the digger to scoop the rocks!', Work.tap,
+      ProjectStep(VehicleType.digger, 'break up the big rocks',
+          'Drag the bucket and bash it down hard on the rocks to crack them!', Job.smash,
           'The digger\'s bucket broke up the rocks. Now they need carrying away.'),
-      ProjectStep(VehicleType.dumpTruck, 'carry the rocks away', 'Tap the dump truck to load it up and tip!', Work.tap,
+      ProjectStep(VehicleType.dumpTruck, 'carry the rocks away', 'Drag the rocks into the dump truck!', Job.loadTruck,
           'The dump truck carried the rocks away and tipped them out.'),
-      ProjectStep(VehicleType.digger, 'dig a hole for the house to stand in', 'Tap the digger to dig the hole!', Work.tap,
+      ProjectStep(VehicleType.digger, 'dig a hole for the house to stand in',
+          'Push the bucket into the ground to scoop, then drop the dirt on the heap!', Job.scoop,
           'Houses need a strong bottom part called foundations, so they don\'t wobble.'),
     ],
     finished: 'Hooray! The builders made Mr Bramble\'s house. Thank you!',
@@ -152,12 +172,13 @@ const projects = <TownProject>[
     choices: [VehicleType.craneTruck, VehicleType.mixer, VehicleType.digger, VehicleType.dumpTruck],
     steps: [
       ProjectStep(VehicleType.digger, 'dig holes on both sides of the river for the bridge legs',
-          'Tap the digger to dig the holes!', Work.tap, 'Deep holes keep the bridge legs strong.'),
+          'Scoop out the holes on each side of the river, and drop the dirt on the heap!', Job.scoop,
+          'Deep holes keep the bridge legs strong.'),
       ProjectStep(VehicleType.mixer, 'fill the holes with concrete to make strong legs',
-          'Press and hold the mixer to pour the concrete!', Work.hold,
+          'Spin the drum round and round to mix the concrete, then drag the chute over the holes!', Job.pour,
           'Concrete goes in runny, then sets hard like stone.'),
       ProjectStep(VehicleType.craneTruck, 'lift the long bridge across the river',
-          'Press and hold the crane to lift the bridge!', Work.hold,
+          'Drag the hook to the bridge, lift it, and lower it onto the legs!', Job.lift,
           'The crane\'s counterweight stopped it tipping over while it lifted.'),
     ],
     finished: 'The bridge is open! Now we can drive to Riverside. Who lives over there?',
@@ -171,12 +192,15 @@ const projects = <TownProject>[
     x: 1780,
     choices: [VehicleType.dumpTruck, VehicleType.digger, VehicleType.craneTruck, VehicleType.mixer],
     steps: [
-      ProjectStep(VehicleType.digger, 'flatten the bumpy mud', 'Tap the digger to smooth the ground!', Work.tap,
+      ProjectStep(VehicleType.digger, 'flatten the bumpy mud',
+          'Scoop the bumpy mud away and drop it on the heap!', Job.scoop,
           'Flat ground is safe for running about.'),
-      ProjectStep(VehicleType.dumpTruck, 'bring soft sand to land on', 'Tap the dump truck to tip the sand!', Work.tap,
+      ProjectStep(VehicleType.dumpTruck, 'bring soft sand to land on',
+          'Grab the tipper and pull it up to pour out the sand!', Job.tip,
           'Soft sand is kind to knees if you fall.'),
-      ProjectStep(VehicleType.craneTruck, 'lift the big slide into place', 'Press and hold the crane to lift the slide!',
-          Work.hold, 'The slide is heavy, so the crane lifted it gently.'),
+      ProjectStep(VehicleType.craneTruck, 'lift the big slide into place',
+          'Drag the hook to the slide, lift it, and lower it onto its spot!', Job.lift,
+          'The slide is heavy, so the crane lifted it gently.'),
     ],
     finished: 'The playground is open! Wheee!',
   ),

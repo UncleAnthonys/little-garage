@@ -18,6 +18,7 @@ import 'package:little_garage/screens/hq_screen.dart';
 import 'package:little_garage/screens/mission_flow.dart';
 import 'package:little_garage/screens/parent_screen.dart';
 import 'package:little_garage/screens/route_screen.dart';
+import 'package:little_garage/screens/site_work.dart';
 import 'package:little_garage/screens/spot_screen.dart';
 import 'package:little_garage/screens/wash_screen.dart';
 import 'package:little_garage/data/models.dart';
@@ -251,13 +252,24 @@ void main() {
     await run(tester, const Duration(milliseconds: 500));
     expect(s.stepsDone(p), 0);
 
-    // The digger is right: tap it to do the work.
+    // The digger is right: it drives up, and the child bashes the bucket
+    // down on each big rock twice to break it.
     await tester.tap(card(VehicleType.digger));
-    await run(tester, const Duration(seconds: 2));
-    for (var i = 0; i < 6; i++) {
-      await tester.tap(card(VehicleType.digger));
-      await tester.pump(const Duration(milliseconds: 300));
+    await run(tester, const Duration(seconds: 2), steps: 40);
+    expect(s.stepsDone(p), 0);
+    final frame = WorkFrame(phone);
+    final g = await tester.startGesture(frame.toScreen(const Offset(0, -150)));
+    for (final (x, y, _) in smashRocks) {
+      final aim = Offset(x, y) - bucketTipOffset;
+      for (var hit = 0; hit < 2; hit++) {
+        await g.moveTo(frame.toScreen(aim + const Offset(0, -150)));
+        await run(tester, const Duration(milliseconds: 500), steps: 15);
+        await g.moveTo(frame.toScreen(aim + const Offset(0, 12)));
+        await run(tester, const Duration(milliseconds: 300), steps: 10);
+      }
     }
+    await g.up();
+    await run(tester, const Duration(seconds: 2), steps: 30);
     expect(s.stepsDone(p), 1);
     await run(tester, const Duration(seconds: 4));
     expect(find.text('What next?'), findsOneWidget);

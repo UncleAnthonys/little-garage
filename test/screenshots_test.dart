@@ -1,6 +1,7 @@
 // Renders key screens to docs/shots/*.png so they can be checked by eye.
 // Run: SHOTS=1 flutter test test/screenshots_test.dart --update-goldens
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,7 @@ import 'package:little_garage/screens/home_screen.dart';
 import 'package:little_garage/screens/hq_screen.dart';
 import 'package:little_garage/screens/mission_flow.dart';
 import 'package:little_garage/screens/route_screen.dart';
+import 'package:little_garage/screens/site_work.dart';
 import 'package:little_garage/data/projects.dart';
 import 'package:little_garage/screens/fleet_screen.dart';
 import 'package:little_garage/screens/project_screen.dart';
@@ -145,6 +147,78 @@ void main() {
     });
     await shot(tester, '27_project_park_mid', ProjectScreen(project: projectById('riverside_park')),
         prep: (s) => s.projectSteps['riverside_park'] = 2);
+
+    // Working the vehicles at the building sites.
+    final wf = WorkFrame(phone);
+    Offset w(double x, double y) => wf.toScreen(Offset(x, y));
+    Future<void> Function(WidgetTester) pickThen(VehicleType v, Future<void> Function(WidgetTester) play) =>
+        (t) async {
+          await t.tap(find.byWidgetPredicate((x) =>
+              x is CustomPaint && x.painter is SimpleVehiclePainter && (x.painter as SimpleVehiclePainter).look.type == v));
+          await run(t, const Duration(seconds: 2), steps: 40);
+          await play(t);
+        };
+    void allVehicles(dynamic s) {
+      for (final v in [VehicleType.digger, VehicleType.dumpTruck, VehicleType.mixer, VehicleType.craneTruck]) {
+        s.addToFleet(v);
+      }
+    }
+
+    await shot(tester, '33_work_smash', ProjectScreen(project: projectById('bramble_house')),
+        prep: allVehicles,
+        act: pickThen(VehicleType.digger, (t) async {
+          final g = await t.startGesture(w(-60, -200));
+          await run(t, const Duration(milliseconds: 100), steps: 3);
+          await g.moveTo(w(-100, -150));
+          await run(t, const Duration(milliseconds: 500), steps: 15);
+        }));
+    await shot(tester, '34_work_scoop', ProjectScreen(project: projectById('river_bridge')),
+        prep: allVehicles,
+        act: pickThen(VehicleType.digger, (t) async {
+          final g = await t.startGesture(w(-166, -20));
+          await run(t, const Duration(milliseconds: 600), steps: 18);
+          await g.moveTo(w(-40, -140));
+          await run(t, const Duration(milliseconds: 400), steps: 12);
+        }));
+    await shot(tester, '35_work_pour', ProjectScreen(project: projectById('river_bridge')),
+        prep: (s) {
+          allVehicles(s);
+          s.projectSteps['river_bridge'] = 1;
+        },
+        act: pickThen(VehicleType.mixer, (t) async {
+          final g = await t.startGesture(w(173 + 50, -66));
+          for (var i = 1; i <= 40; i++) {
+            final a = i / 40 * 2.2 * 2 * 3.14159;
+            await g.moveTo(w(173 + 50 * math.cos(a), -66 + 30 * math.sin(a)));
+            await t.pump(const Duration(milliseconds: 30));
+          }
+          await g.up();
+          await run(t, const Duration(milliseconds: 300), steps: 6);
+          await t.startGesture(w(-180, -40));
+          await run(t, const Duration(milliseconds: 900), steps: 27);
+        }));
+    await shot(tester, '36_work_lift', ProjectScreen(project: projectById('river_bridge')),
+        prep: (s) {
+          allVehicles(s);
+          s.projectSteps['river_bridge'] = 2;
+        },
+        act: pickThen(VehicleType.craneTruck, (t) async {
+          final g = await t.startGesture(w(97, -10));
+          await g.moveTo(w(207, -71));
+          await run(t, const Duration(milliseconds: 800), steps: 24);
+          await g.moveTo(w(40, -150));
+          await run(t, const Duration(milliseconds: 700), steps: 21);
+        }));
+    await shot(tester, '37_work_tip', ProjectScreen(project: projectById('riverside_park')),
+        prep: (s) {
+          allVehicles(s);
+          s.projectSteps['riverside_park'] = 1;
+        },
+        act: pickThen(VehicleType.dumpTruck, (t) async {
+          final g = await t.startGesture(w(170, -58));
+          await g.moveTo(w(170, -170));
+          await run(t, const Duration(milliseconds: 1200), steps: 36);
+        }));
 
     // Drives: hold the pedal to reach the interesting part.
     Future<void> hold(WidgetTester t, Duration d) async {
