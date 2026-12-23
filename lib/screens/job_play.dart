@@ -86,6 +86,9 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
   bool _done = false;
   bool _ready = false;
 
+  /// Whatever is being carried is over its drop spot: letting go now works.
+  bool _over = false;
+
   // Hint hand after a pause.
   Timer? _hintTimer;
   bool _hint = false;
@@ -226,13 +229,13 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
       if (_target.inflate(14 * _tol).contains(it.pos)) {
         _drop(it);
       } else {
-        Voice.instance.say(widget.rescue == Rescue.hurt
-            ? (_placed == 0 ? 'Put it on the sore knee!' : 'Give the teddy to Ella!')
-            : 'Bring it to the ${widget.rescue == Rescue.crowd ? 'bus' : 'truck'}!');
+        Voice.instance.say('Oops! Keep your finger on it and carry it to the glowing spot.');
       }
     }
     if (_hooked && !_treeDown && (widget.rescue == Rescue.tree)) {
-      if (_target.inflate(40 * _tol).contains(_tree)) {
+      if (!_over) {
+        Voice.instance.say('The tree is still on the hook. Touch the screen and carry it to the glowing grass.');
+      } else {
         _treeDown = true;
         _hooked = false;
         Sfx.bump();
@@ -240,6 +243,7 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
         _finish();
       }
     }
+    _over = false;
     _held = null;
     _finger = null;
     if (!_done) _restartHint();
@@ -329,8 +333,27 @@ class _JobPlayState extends State<JobPlay> with SingleTickerProviderStateMixin {
       default:
         _tickItems(dt);
     }
+    _checkOver();
     _fx.step(dt);
     setState(() {});
+  }
+
+  /// Says "Let go!" the moment a carried thing reaches its drop spot.
+  void _checkOver() {
+    var over = false;
+    if (_finger != null && !_done) {
+      final held = _held;
+      if (held != null) {
+        over = _target.inflate(14 * _tol).contains(_items[held].pos);
+      } else if (_hooked && !_treeDown) {
+        over = _target.inflate(40 * _tol).contains(_tree);
+      }
+    }
+    if (over && !_over) {
+      Sfx.tap();
+      Voice.instance.say('Let go!');
+    }
+    _over = over;
   }
 
   void _tickFire(double dt) {
@@ -549,7 +572,12 @@ class _JobPainter extends CustomPainter {
     // Drop zone on the grass.
     if (!s._treeDown) {
       final z = RRect.fromRectAndRadius(s._target, Radius.circular(14 * k));
-      c.drawRRect(z, Paint()..color = fade(const Color(0xFFFFE14A), s._hooked ? 0.35 + 0.2 * math.sin(s._time * 6) : 0.18));
+      c.drawRRect(
+          z,
+          Paint()
+            ..color = s._over
+                ? fade(const Color(0xFF2FAE2A), 0.55)
+                : fade(const Color(0xFFFFE14A), s._hooked ? 0.35 + 0.2 * math.sin(s._time * 6) : 0.18));
       c.drawRRect(
           z,
           Paint()
@@ -688,7 +716,10 @@ class _JobPainter extends CustomPainter {
     if (s._done) return;
     final glow = s._held != null ? 0.45 + 0.25 * math.sin(s._time * 8) : 0.15;
     final z = RRect.fromRectAndRadius(s._target, const Radius.circular(16));
-    c.drawRRect(z, Paint()..color = fade(const Color(0xFFFFE14A), glow * 0.6));
+    c.drawRRect(
+        z,
+        Paint()
+          ..color = s._over ? fade(const Color(0xFF2FAE2A), 0.55) : fade(const Color(0xFFFFE14A), glow * 0.6));
     c.drawRRect(
         z,
         Paint()

@@ -175,9 +175,9 @@ void main() {
     await shot(tester, '34_work_scoop', ProjectScreen(project: projectById('river_bridge')),
         prep: allVehicles,
         act: pickThen(VehicleType.digger, (t) async {
-          final g = await t.startGesture(w(-166, -20));
+          final g = await t.startGesture(w(-136, -22));
           await run(t, const Duration(milliseconds: 600), steps: 18);
-          await g.moveTo(w(-40, -140));
+          await g.moveTo(w(48, -100));
           await run(t, const Duration(milliseconds: 400), steps: 12);
         }));
     await shot(tester, '35_work_pour', ProjectScreen(project: projectById('river_bridge')),
@@ -186,15 +186,15 @@ void main() {
           s.projectSteps['river_bridge'] = 1;
         },
         act: pickThen(VehicleType.mixer, (t) async {
-          final g = await t.startGesture(w(173 + 50, -66));
+          final g = await t.startGesture(w(158 + 50, -66));
           for (var i = 1; i <= 40; i++) {
             final a = i / 40 * 2.2 * 2 * 3.14159;
-            await g.moveTo(w(173 + 50 * math.cos(a), -66 + 30 * math.sin(a)));
+            await g.moveTo(w(158 + 50 * math.cos(a), -66 + 30 * math.sin(a)));
             await t.pump(const Duration(milliseconds: 30));
           }
           await g.up();
           await run(t, const Duration(milliseconds: 300), steps: 6);
-          await t.startGesture(w(-180, -40));
+          await t.startGesture(w(-150, -40));
           await run(t, const Duration(milliseconds: 900), steps: 27);
         }));
     await shot(tester, '36_work_lift', ProjectScreen(project: projectById('river_bridge')),
@@ -203,8 +203,8 @@ void main() {
           s.projectSteps['river_bridge'] = 2;
         },
         act: pickThen(VehicleType.craneTruck, (t) async {
-          final g = await t.startGesture(w(97, -10));
-          await g.moveTo(w(207, -71));
+          final g = await t.startGesture(w(82, -10));
+          await g.moveTo(w(192, -71));
           await run(t, const Duration(milliseconds: 800), steps: 24);
           await g.moveTo(w(40, -150));
           await run(t, const Duration(milliseconds: 700), steps: 21);
@@ -215,8 +215,8 @@ void main() {
           s.projectSteps['riverside_park'] = 1;
         },
         act: pickThen(VehicleType.dumpTruck, (t) async {
-          final g = await t.startGesture(w(170, -58));
-          await g.moveTo(w(170, -170));
+          final g = await t.startGesture(w(155, -58));
+          await g.moveTo(w(155, -170));
           await run(t, const Duration(milliseconds: 1200), steps: 36);
         }));
 

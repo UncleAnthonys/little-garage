@@ -13,14 +13,14 @@ import '../motion/motion.dart';
 import '../services/voice.dart';
 import '../state/game_state.dart';
 
-/// World units for a building site: 700 wide, 300 tall, ground at y = 0,
-/// up is negative. The site sits left of centre, the working vehicle drives
-/// in on the right and faces it.
-const double kWorkW = 700;
-const double kWorkH = 300;
-const double kSiteX = -100;
+/// World units for a building site: about 600 wide, 290 tall, ground at
+/// y = 0, up is negative. The site sits left of centre, the working vehicle
+/// drives in on the right and faces it.
+const double kWorkW = 600;
+const double kWorkH = 290;
+const double kSiteX = -70;
 const double _vs = 0.75; // vehicle box scale
-const double _boxLeft = 95;
+const double _boxLeft = 80;
 const double _boxTop = -170 * _vs;
 
 /// Maps between screen pixels and site world units.
@@ -29,7 +29,7 @@ class WorkFrame {
   final Offset origin;
   WorkFrame(Size size)
       : s = math.min(size.width / kWorkW, size.height / kWorkH),
-        origin = Offset(size.width / 2, size.height * 0.74);
+        origin = Offset(size.width / 2, size.height * 0.82);
   Offset toWorld(Offset p) => (p - origin) / s;
   Offset toScreen(Offset w) => origin + w * s;
 }
@@ -127,6 +127,9 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
   Offset _load = Offset.zero; // grab point (top centre) of the load
   Offset _loadVel = Offset.zero;
 
+  /// What is being carried is over its drop spot: letting go now works.
+  bool _over = false;
+
   Job? get _job => widget.step?.job;
   double get _dx => (1 - Curves.easeOutCubic.transform(_arrive.clamp(0.0, 1.0))) * 460 + _leave;
   Offset _box(Offset u) => Offset(_boxLeft + _dx + u.dx * _vs, _boxTop + u.dy * _vs);
@@ -151,13 +154,20 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
       };
 
   Offset get _heap => const Offset(62, -4);
+
+  /// Where the bucket must be lifted to before it tips: up above the heap.
+  Offset get _dumpSpot => _heap + const Offset(0, -70);
   Offset get _shoulder => _box(const Offset(150, 96));
   Offset get _bucketTip => _wrist + bucketTipOffset;
   List<double> get _holeX => const [kSiteX - 80, kSiteX + 80];
   Offset get _drum => _box(const Offset(104, 82));
   Offset get _chuteBase => _box(const Offset(18, 92));
   Offset get _boomBase => _box(const Offset(110, 104));
-  static const double _boomLen = 330;
+  static const double _armA = 180, _armB = 172;
+
+  /// Telescopic crane: how high the boom tip sits above the hook, and its
+  /// limits, so it always stays on screen.
+  static const double _ropeDrop = 70;
   bool get _isDeck => widget.project.id == 'river_bridge';
   Offset get _loadTarget => _isDeck ? const Offset(kSiteX, -36) : const Offset(kSiteX - 45, -110);
   /// Where the load rides on the crane truck before it is hooked.
@@ -249,6 +259,7 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
     if (_job == Job.loadTruck && _held != null) {
       final r = _rocks[_held!];
       if (_tipperRect.inflate(20 * _tol).contains(r.pos)) {
+        _over = false;
         r.placed = true;
         final n = _rocks.where((e) => e.placed).length;
         final t = _tipperRect;
@@ -261,10 +272,14 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
           Voice.instance.say('All loaded! Off it goes to tip them out.');
           _complete(delay: 2600);
         }
+      } else {
+        Voice.instance.say('Oops! Keep your finger on the rock and carry it to the truck.');
       }
     }
     if (_job == Job.lift && _hooked && !_placed) {
-      if ((_load - _loadTarget).distance < 46 * _tol) {
+      if (!_over) {
+        Voice.instance.say('It\'s still on the hook. Touch the screen and carry it to the glowing spot.');
+      } else {
         _placed = true;
         _hooked = false;
         Sfx.bump();
@@ -273,6 +288,7 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
         _complete();
       }
     }
+    _over = false;
     _held = null;
     _grabY = null;
     _cranking = false;
@@ -334,16 +350,34 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
           break;
       }
     }
+    _checkOver();
     _shake.step(dt);
     _fx.step(dt);
     setState(() {});
+  }
+
+  /// Says "Let go!" the moment a carried thing reaches its drop spot.
+  void _checkOver() {
+    var over = false;
+    if (_finger != null && !_finished) {
+      if (_job == Job.loadTruck && _held != null) {
+        over = _tipperRect.inflate(20 * _tol).contains(_rocks[_held!].pos);
+      } else if (_job == Job.lift && _hooked && !_placed) {
+        over = (_load - _loadTarget).distance < 46 * _tol;
+      }
+    }
+    if (over && !_over) {
+      Sfx.tap();
+      Voice.instance.say('Let go!');
+    }
+    _over = over;
   }
 
   void _tickDigger(double dt) {
     final s = _shoulder;
     var want = _finger ?? (s + const Offset(-150, 30));
     // Keep the bucket within the arm's reach and not deep underground.
-    const l1 = 210.0, l2 = 200.0;
+    const l1 = _armA, l2 = _armB;
     var d = want - s;
     final dist = d.distance.clamp(80.0, l1 + l2 - 4);
     d = d / math.max(1, d.distance) * dist;
@@ -395,7 +429,7 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
           break;
         }
       }
-    } else if (_bucketFull && (_bucketTip - _heap).distance < 70 * _tol) {
+    } else if (_bucketFull && (_bucketTip - _dumpSpot).distance < 44 * _tol) {
       _bucketFull = false;
       _dumping = 0.55;
       _scoops++;
@@ -532,7 +566,7 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
   void _tickLift(double dt) {
     final base = _boomBase;
     var want = _finger ?? (_hooked ? _hook : base + const Offset(-80, 40));
-    want = Offset(want.dx.clamp(base.dx - _boomLen * 0.97, base.dx + 70), math.min(want.dy, 10));
+    want = Offset(want.dx.clamp(base.dx - 330, base.dx + 60), want.dy.clamp(-170.0, 10.0));
     final (h, hv) = _spring(_hook, _hookVel, want, 120, 12, dt);
     _hook = h;
     _hookVel = hv;
@@ -625,7 +659,7 @@ class _SiteWorkState extends State<SiteWork> with SingleTickerProviderStateMixin
           final r = _rocks.firstWhere((e) => e.hp > 0, orElse: () => _rocks.first);
           return (r.pos + const Offset(0, -110), r.pos);
         }(),
-      Job.scoop => _bucketFull ? (_wrist, _heap) : (_wrist, _digZones.first.$1),
+      Job.scoop => _bucketFull ? (_wrist, _dumpSpot - bucketTipOffset) : (_wrist, _digZones.first.$1),
       Job.loadTruck => () {
           final r = _rocks.firstWhere((e) => !e.placed, orElse: () => _rocks.first);
           return (r.pos, _tipperRect.center);
@@ -686,6 +720,14 @@ class _SitePainter extends CustomPainter {
         _digZoneGlow(c);
         _digger(c);
       case Job.loadTruck:
+        if (s._held != null) {
+          c.drawRRect(
+              RRect.fromRectAndRadius(s._tipperRect.inflate(10), const Radius.circular(14)),
+              Paint()
+                ..color = s._over
+                    ? fade(const Color(0xFF2FAE2A), 0.55)
+                    : fade(const Color(0xFFFFE14A), 0.35 + 0.2 * math.sin(s._time * 8)));
+        }
         _truck(c, load: false);
         _looseRocks(c);
       case Job.tip:
@@ -799,7 +841,7 @@ class _SitePainter extends CustomPainter {
     if (s._finished || s._bucketFull) {
       // Show where to dump.
       if (!s._finished) {
-        c.drawCircle(s._heap + const Offset(0, -20), 46,
+        c.drawCircle(s._dumpSpot, 44,
             Paint()..color = fade(const Color(0xFFFFE14A), 0.25 + 0.15 * math.sin(s._time * 7)));
       }
       return;
@@ -820,7 +862,7 @@ class _SitePainter extends CustomPainter {
     final sh = s._shoulder;
     var w = s._wrist;
     if (s._arrive < 1) w = sh + const Offset(-150, 30);
-    const l1 = 210.0, l2 = 200.0;
+    const l1 = _SiteWorkState._armA, l2 = _SiteWorkState._armB;
     final d = (w - sh).distance.clamp(20.0, l1 + l2 - 1);
     final base = math.atan2(w.dy - sh.dy, w.dx - sh.dx);
     final cosA = ((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)).clamp(-1.0, 1.0);
@@ -1002,7 +1044,8 @@ class _SitePainter extends CustomPainter {
   void _targetGhost(Canvas c) {
     if (s._placed) return;
     final glow = s._hooked ? 0.35 + 0.25 * math.sin(s._time * 6) : 0.15;
-    c.drawCircle(s._loadTarget + const Offset(0, 8), 30, Paint()..color = fade(const Color(0xFFFFE14A), glow));
+    c.drawCircle(s._loadTarget + const Offset(0, 8), 34,
+        Paint()..color = s._over ? fade(const Color(0xFF2FAE2A), 0.6) : fade(const Color(0xFFFFE14A), glow));
     _load(c, s._loadTarget, ghost: true);
   }
 
@@ -1022,9 +1065,11 @@ class _SitePainter extends CustomPainter {
     // Boom swings so its tip sits above the hook.
     final base = s._boomBase;
     final hook = s._arrive < 1 ? base + const Offset(-80, 40) : s._hook;
-    final dx = (hook.dx - base.dx).clamp(-_SiteWorkState._boomLen * 0.97, 70.0);
-    final tip = Offset(base.dx + dx, base.dy - math.sqrt(math.max(0, _SiteWorkState._boomLen * _SiteWorkState._boomLen - dx * dx)));
-    _limb(c, base, tip, 18, const Color(0xFFFFD23F));
+    // Telescopic boom: its tip sits above the hook, sliding out as needed.
+    final tip = Offset(hook.dx, math.min(hook.dy - _SiteWorkState._ropeDrop, base.dy - 50).clamp(-235.0, 0.0));
+    final along = tip - base;
+    _limb(c, base, base + along * 0.55, 22, const Color(0xFFFFB703));
+    _limb(c, base + along * 0.5, tip, 15, const Color(0xFFFFD23F));
     c.drawCircle(base, 10, Paint()..color = Colors.white);
     c.drawCircle(base, 10, _ink);
     c.drawLine(tip, hook, Paint()

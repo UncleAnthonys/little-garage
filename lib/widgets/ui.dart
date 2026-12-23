@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -258,14 +259,54 @@ class _StarIcon extends CustomPainter {
 }
 
 /// The part name and what it does, shown big at the top of the screen.
-class PartBanner extends StatelessWidget {
+/// Instruction pill at the top of the screen. It shows big when the words
+/// change, then shrinks to a small title-only pill once it has been read
+/// out, so it never sits over the action for long.
+class PartBanner extends StatefulWidget {
   final String? title;
   final String? line;
   const PartBanner({super.key, this.title, this.line});
 
   @override
+  State<PartBanner> createState() => _PartBannerState();
+}
+
+class _PartBannerState extends State<PartBanner> {
+  bool _small = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(PartBanner old) {
+    super.didUpdateWidget(old);
+    if (old.title != widget.title || old.line != widget.line) {
+      _small = false;
+      _schedule();
+    }
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 3200), () {
+      if (mounted) setState(() => _small = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final show = title != null;
+    final show = widget.title != null;
+    final small = _small;
     return AnimatedSlide(
       offset: show ? Offset.zero : const Offset(0, -1.5),
       duration: const Duration(milliseconds: 300),
@@ -273,24 +314,31 @@ class PartBanner extends StatelessWidget {
       child: AnimatedOpacity(
         opacity: show ? 1 : 0,
         duration: const Duration(milliseconds: 200),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 560),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOut,
+          constraints: BoxConstraints(maxWidth: small ? 380 : 470),
+          padding: EdgeInsets.symmetric(horizontal: small ? 14 : 20, vertical: small ? 4 : 8),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: kInk, width: 4),
-            boxShadow: const [BoxShadow(color: kInk, offset: Offset(0, 5))],
+            borderRadius: BorderRadius.circular(small ? 18 : 24),
+            border: Border.all(color: kInk, width: small ? 3 : 4),
+            boxShadow: [BoxShadow(color: kInk, offset: Offset(0, small ? 3 : 5))],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(title ?? '',
-                style: const TextStyle(
-                    fontSize: 30, fontWeight: FontWeight.w700, color: Color(0xFFE8392B))),
-            if (line != null)
-              Text(line!,
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 280),
+              style: TextStyle(
+                  fontFamily: 'Fredoka',
+                  fontSize: small ? 17 : 24,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFE8392B)),
+              child: Text(widget.title ?? '', textAlign: TextAlign.center),
+            ),
+            if (widget.line != null && !small)
+              Text(widget.line!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 19, fontWeight: FontWeight.w600, color: kInk)),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk)),
           ]),
         ),
       ),

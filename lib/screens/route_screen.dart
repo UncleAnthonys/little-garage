@@ -95,7 +95,9 @@ class _RouteScreenState extends State<RouteScreen> with TickerProviderStateMixin
     return Scaffold(
       body: LayoutBuilder(builder: (context, c) {
         final size = Size(c.maxWidth, c.maxHeight);
-        final map = Rect.fromLTWH(size.width * 0.08, size.height * 0.16, size.width * 0.84, size.height * 0.62);
+        // The map sits below the instruction pill and clear of the buttons.
+        final mapTop = math.max(96.0, size.height * 0.24);
+        final map = Rect.fromLTWH(size.width * 0.14, mapTop, size.width * 0.72, size.height - mapTop - 16);
         return AnimatedBuilder(
           animation: Listenable.merge([_clock, _travel]),
           builder: (context, _) {
